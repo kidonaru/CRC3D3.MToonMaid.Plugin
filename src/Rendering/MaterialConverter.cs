@@ -1,0 +1,222 @@
+using UnityEngine;
+
+namespace CRC3D3.MToonMaid.Plugin
+{
+    public sealed class MaterialConverter
+    {
+        public Shader MToonShader { get; }
+
+        public MaterialConverter(Shader mtoonShader)
+        {
+            MToonShader = mtoonShader;
+        }
+
+        public static bool IsTarget(Material m)
+        {
+            return m != null && m.shader != null && ToonMaterialClassifier.IsTarget(CreateMaterialInfo(m, m.shaderKeywords));
+        }
+
+        public MaterialBackup Convert(Material m, PartGroup group, GroupSettings settings)
+        {
+            var original = new MaterialProperties(m, m.shader);
+            var backup = CaptureBackup(m, group, m.shaderKeywords);
+            backup.properties = new PropertyRestoreSet();
+            backup.properties.Capture(original, original.OriginalNames);
+            try
+            {
+                SwitchShader(m, backup, settings);
+            }
+            catch
+            {
+                RestoreUnchecked(m, backup);
+                throw;
+            }
+            return backup;
+        }
+
+        public void Reconvert(Material m, MaterialBackup backup, GroupSettings settings)
+        {
+            var original = new MaterialProperties(m, m.shader);
+            var next = CaptureBackup(m, backup.group,
+                MToonRenderState.StripOwnKeywords(m.shaderKeywords, backup.keywords));
+            next.properties = backup.properties.Clone();
+            next.properties.Recapture(original, original.OriginalNames);
+            // 共有色をそのまま読み直す案は採らない。シェーダーだけ戻された場合に MToon の色を元の色として控えてしまう。
+            next.rimColor = backup.rimColor;
+            next.outlineColor = backup.outlineColor;
+            try
+            {
+                SwitchShader(m, next, settings);
+            }
+            catch
+            {
+                RestoreUnchecked(m, next);
+                throw;
+            }
+            backup.CopyFrom(next);
+        }
+
+        public void ApplyGroup(Material m, MaterialBackup backup, GroupSettings settings)
+        {
+            m.SetFloat(MToonProps.FaceHalfShadow, FaceHalfShadowParams.Enabled(settings.faceHalfShadow, backup.group) ? 1f : 0f);
+            m.SetFloat(MToonProps.FaceHalfAngle, FaceHalfShadowParams.HalfAngle(settings.faceHalfAngle));
+            m.SetFloat(MToonProps.FaceFullAngle, FaceHalfShadowParams.FullAngle(settings.faceHalfAngle, settings.faceFullAngle));
+            m.SetFloat(MToonProps.FaceHalfFadeWidth, FaceHalfShadowParams.HalfFadeWidth(settings.faceHalfAngle, settings.faceHalfFadeWidth));
+            m.SetFloat(MToonProps.FaceFullFadeWidth, FaceHalfShadowParams.FullFadeWidth(settings.faceHalfAngle, settings.faceFullAngle, settings.faceHalfFadeWidth));
+            m.SetFloat(MToonProps.FaceHalfSoftness, FaceHalfShadowParams.Softness(settings.faceHalfSoftness));
+            m.SetFloat(MToonProps.FaceFrontAngle, FaceHalfShadowParams.FrontAngle(settings.faceFrontAngle));
+            m.SetFloat(MToonProps.FaceFrontShadowStrength, FaceHalfShadowParams.FrontShadowStrength(settings.faceFrontShadowStrength));
+            var material = new MaterialProperties(m, backup.shader);
+            var properties = backup.properties;
+            properties.Write(material, MToonProps.ShadingShiftFactor, settings.shadingShift);
+            properties.Write(material, MToonProps.ShadingToonyFactor, settings.shadingToony);
+            properties.Write(material, MToonProps.ShadeStrength, ShadowRateParams.ClampShadeStrength(settings.shadeStrength));
+            properties.Write(material, MToonProps.ShadeColor, ToColor(settings.shadeColor));
+            properties.Write(material, MToonProps.ToonRampLitColor, Color.white);
+            properties.Write(material, MToonProps.UseShadowRateToon, GameShadingRule.UseShadowRateToonValue(settings.useGameShadowRate));
+            properties.Write(material, MToonProps.UseToonRamp, 0f);
+            properties.Write(material, MToonProps.GiEqualization, settings.giEqualization);
+            properties.Write(material, MToonProps.AdditionalLightShade, Mathf.Clamp01(settings.additionalLightShade));
+            properties.Write(material, MToonProps.RimColor, settings.rimColorOverride ? ToColor(settings.rimColor) : backup.rimColor);
+            properties.Write(material, MToonProps.RimFresnelPower, RimParams.FresnelPower(backup.rimPower, settings.rimFresnelPowerScale));
+            properties.Write(material, MToonProps.RimLift, RimParams.Lift(backup.rimShift, settings.rimLiftOffset));
+            properties.Write(material, MToonProps.RimLightingMix, settings.rimLightingMix);
+
+            var outlineMode = OutlineParams.Mode(backup.hadOutline && settings.outlineEnabled);
+            var outlineSource = OutlineParams.Source(backup.outlineFromTex, settings.outlineColorOverride);
+            // 今のマテリアルの太さを読む案は採らない。MToon が書いた値を元の太さとして扱ってしまう。
+            var hasCapturedGameWidth = properties.TryGetCaptured(MToonProps.OutlineWidth, out var capturedGameWidth)
+                && capturedGameWidth is float;
+            var useGameWidth = OutlineParams.UseGameWidth(settings.outlineUseGameWidth, hasCapturedGameWidth);
+            properties.Write(material, MToonProps.CrcOutlineGameWidth, useGameWidth ? 1f : 0f);
+            if (useGameWidth)
+            {
+                properties.Write(material, MToonProps.CrcOutlineWidth,
+                    OutlineParams.GameWidth((float)capturedGameWidth, settings.outlineGameWidthScale));
+            }
+            properties.Write(material, MToonProps.OutlineWidthMode, outlineMode);
+            properties.Write(material, MToonProps.OutlineWidth, settings.outlineWidth);
+            properties.Write(material, MToonProps.OutlineNearDistance, settings.outlineNearDistance);
+            properties.Write(material, MToonProps.OutlineLightingMix, settings.outlineLightingMix);
+            properties.Write(material, MToonProps.UseOutlineTex, outlineSource == OutlineColorSource.Texture ? 1f : 0f);
+            properties.Write(material, MToonProps.OutlineColor,
+                outlineSource == OutlineColorSource.Override ? ToColor(settings.outlineColor) : backup.outlineColor);
+            ApplyRenderState(m, material, backup, outlineMode);
+        }
+
+        /// <summary>MToon またはゲームのシェーダーなら書き換えた値を戻して true を返す。ほかのシェーダーでは何もせず false を返す。</summary>
+        public bool Restore(Material m, MaterialBackup backup)
+        {
+            if (m.shader == MToonShader)
+            {
+                RestoreUnchecked(m, backup);
+                return true;
+            }
+            // ゲームのシェーダーへ戻されたものを何もせず返すのは採らない。次の走査より先に OFF になると、プラグインが書いた値が残ったまま控えを失う
+            if (IsGameShader(m.shader))
+            {
+                m.shaderKeywords = MToonRenderState.StripOwnKeywords(m.shaderKeywords, backup.keywords);
+                m.SetOverrideTag(MToonProps.RenderTypeTag, backup.renderTypeOverride);
+                backup.properties.RestoreUnchanged(new MaterialProperties(m, m.shader));
+                return true;
+            }
+            return false;
+        }
+
+        private static bool IsGameShader(Shader shader)
+        {
+            return shader != null
+                && (shader.name == MToonProps.GameShaderName || shader.name == MToonProps.GameOutlineShaderName);
+        }
+
+        private static MaterialBackup CaptureBackup(Material m, PartGroup group, string[] keywords)
+        {
+            var info = CreateMaterialInfo(m, keywords);
+            return new MaterialBackup
+            {
+                shader = m.shader,
+                renderQueue = m.renderQueue,
+                keywords = keywords,
+                group = group,
+                hadOutline = ToonMaterialClassifier.HasOutline(info),
+                outlineFromTex = ToonMaterialClassifier.UsesOutlineTex(info),
+                isCutout = ToonMaterialClassifier.IsCutout(info),
+                cullSide = CullModeRule.Resolve(ReadFloat(m, "_Cull", float.NaN), ToonMaterialClassifier.IsCutout(info)),
+                rimColor = m.HasProperty(MToonProps.RimColor) ? m.GetColor(MToonProps.RimColor) : Color.black,
+                rimPower = ReadFloat(m, MToonProps.GameRimPower, RimParams.DefaultPower),
+                rimShift = ReadFloat(m, MToonProps.GameRimShift, RimParams.DefaultShift),
+                outlineColor = m.HasProperty(MToonProps.OutlineColor) ? m.GetColor(MToonProps.OutlineColor) : Color.black,
+                renderTypeOverride = "",
+            };
+        }
+
+        private void SwitchShader(Material m, MaterialBackup backup, GroupSettings settings)
+        {
+            m.shader = MToonShader;
+            // 前回の描画値を残す案は採らない。ゲームがシェーダーを戻した後の再変換で、古い影マップを読む。
+            HairShadowRenderer.Clear(m);
+            var material = new MaterialProperties(m, backup.shader);
+            backup.properties.Write(material, MToonProps.AlphaMode,
+                backup.isCutout ? MToonProps.AlphaModeCutout : MToonProps.AlphaModeOpaque);
+            backup.properties.Write(material, MToonProps.DoubleSided, backup.cullSide == CullSide.Off ? 1 : 0);
+            // 影側のテクスチャを空のままにするのは採らない。MToon の既定は白なので、影側が白一色に光る
+            // 今の値で空かを見るのは採らない。再変換ではプラグインが入れた _MainTex が残っていて、書かずに済ませると OFF で空へ戻らない
+            if (!backup.properties.TryGetCaptured(MToonProps.ShadowTex, out var originalShadowTex) || originalShadowTex == null)
+            {
+                backup.properties.Write(material, MToonProps.ShadowTex, m.GetTexture(MToonProps.MainTex));
+            }
+            ApplyGroup(m, backup, settings);
+            m.renderQueue = backup.renderQueue;
+        }
+
+        private static GameMaterialInfo CreateMaterialInfo(Material m, string[] keywords)
+        {
+            return new GameMaterialInfo(m.shader.name, m.name, keywords,
+                ReadFloat(m, MToonProps.GameSrcBlend, -1f), ReadFloat(m, MToonProps.GameZWrite, -1f), m.renderQueue);
+        }
+
+        private static void ApplyRenderState(Material m, MaterialProperties material, MaterialBackup backup, int outlineMode)
+        {
+            var hasParameterMap = m.GetTexture(MToonProps.ShadingShiftTex) != null
+                || m.GetTexture(MToonProps.OutlineWidthTex) != null
+                || m.GetTexture(MToonProps.UvAnimMaskTex) != null;
+            var state = MToonRenderState.Resolve(
+                backup.isCutout ? MToonProps.AlphaModeCutout : MToonProps.AlphaModeOpaque,
+                backup.cullSide, outlineMode, hasParameterMap);
+            backup.properties.Write(material, MToonProps.SrcBlend, state.srcBlend);
+            backup.properties.Write(material, MToonProps.DstBlend, state.dstBlend);
+            backup.properties.Write(material, MToonProps.ZWrite, state.zWrite);
+            backup.properties.Write(material, MToonProps.AlphaToMask, state.alphaToMask);
+            backup.properties.Write(material, MToonProps.CullMode, state.cullMode);
+            foreach (var keyword in state.enabledKeywords)
+            {
+                m.EnableKeyword(keyword);
+            }
+            foreach (var keyword in state.disabledKeywords)
+            {
+                m.DisableKeyword(keyword);
+            }
+            m.SetOverrideTag(MToonProps.RenderTypeTag, state.renderType);
+        }
+
+        private static void RestoreUnchecked(Material m, MaterialBackup backup)
+        {
+            var keywords = MToonRenderState.StripOwnKeywords(m.shaderKeywords, backup.keywords);
+            m.shader = backup.shader;
+            m.shaderKeywords = keywords;
+            m.SetOverrideTag(MToonProps.RenderTypeTag, backup.renderTypeOverride);
+            backup.properties.Restore(new MaterialProperties(m, backup.shader));
+            m.renderQueue = backup.renderQueue;
+        }
+
+        private static float ReadFloat(Material m, string name, float fallback)
+        {
+            return m.HasProperty(name) ? m.GetFloat(name) : fallback;
+        }
+
+        private static Color ToColor(ColorData color)
+        {
+            return new Color(color.r, color.g, color.b, color.a);
+        }
+    }
+}

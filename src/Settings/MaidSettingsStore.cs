@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Xml.Serialization;
+
+namespace CRC3D3.MToonMaid.Plugin
+{
+    /// <summary>
+    /// GUID ごとの設定ファイルの読み書き。読み込みはメイドごとに初回だけ、
+    /// 書き込みはスライダー操作中に毎フレーム書かないよう変更から SaveDelay 秒後にまとめる
+    /// </summary>
+    public class MaidSettingsStore
+    {
+        public const float SaveDelay = 1f;
+
+        private static readonly XmlSerializer Serializer = new XmlSerializer(typeof(MaidSettings));
+
+        private readonly string _directory;
+        private readonly Action<string> _warn;
+        private readonly Dictionary<string, MaidSettings> _cache = new Dictionary<string, MaidSettings>();
+        private readonly HashSet<string> _dirty = new HashSet<string>();
+        private float _lastChange;
+
+        public MaidSettingsStore(string directory, Action<string> warn)
+        {
+            _directory = directory;
+            _warn = warn;
+        }
+
+        public MaidSettings Get(string guid)
+        {
+            MaidSettings settings;
+            if (!_cache.TryGetValue(guid, out settings))
+            {
+                settings = Load(GetPath(guid), _warn);
+                _cache[guid] = settings;
+            }
+            return settings;
+        }
+
+        public void MarkDirty(string guid, float now)
+        {
+            _dirty.Add(guid);
+            _lastChange = now;
+        }
+
+        public void FlushIfDue(float now)
+        {
+            if (_dirty.Count > 0 && now - _lastChange >= SaveDelay)
+            {
+                FlushAll();
+            }
+        }
+
+        public void FlushAll()
+        {
+            if (_dirty.Count == 0)
+            {
+                return;
+            }
+            Directory.CreateDirectory(_directory);
+            var failed = new List<string>();
+            foreach (var guid in _dirty)
+            {
+                MaidSettings settings;
+                if (!_cache.TryGetValue(guid, out settings))
+                {
+                    continue;
+                }
+                try
+                {
+                    Save(GetPath(guid), settings);
+                }
+                catch (Exception e)
+                {
+                    failed.Add(guid);
+                    _warn("設定の保存に失敗しました: " + guid + " " + e.Message);
+                }
+            }
+            _dirty.Clear();
+            foreach (var guid in failed)
+            {
+                _dirty.Add(guid);
+            }
+        }
+
+        private string GetPath(string guid)
+        {
+            var name = guid;
+            foreach (var c in Path.GetInvalidFileNameChars())
+            {
+                name = name.Replace(c, '_');
+            }
+            return Path.Combine(_directory, name + ".xml");
+        }
+
+        internal static MaidSettings Load(string path, Action<string> warn)
+        {
+            MaidSettings settings = null;
+            if (File.Exists(path))
+            {
+                try
+                {
+                    using (var stream = File.OpenRead(path))
+                    {
+                        settings = (MaidSettings)Serializer.Deserialize(stream);
+                    }
+                }
+                catch (Exception e)
+                {
+                    BrokenFileBackup.MoveAside(path, e, warn);
+                    settings = null;
+                }
+            }
+
+            if (settings == null)
+            {
+                settings = new MaidSettings();
+            }
+            settings.FillMissing();
+            settings.Upgrade();
+            return settings;
+        }
+
+        internal static void Save(string path, MaidSettings settings)
+        {
+            settings.version = MaidSettings.CurrentVersion;
+            var temp = path + ".tmp";
+            using (var stream = File.Create(temp))
+            {
+                Serializer.Serialize(stream, settings);
+            }
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+            File.Move(temp, path);
+        }
+    }
+}

@@ -1,0 +1,202 @@
+#ifndef CRC_EYE_FRAGMENT_INCLUDED
+#define CRC_EYE_FRAGMENT_INCLUDED
+
+// CRC_EYE_HI を定義すると、ゲームのハイライトの板（eye_hi）を残すシェーダーになる
+
+#include "./vrmc_materials_mtoon_render_pipeline.hlsl"
+#include "./vrmc_materials_mtoon_define.hlsl"
+#include "./vrmc_materials_mtoon_utility.hlsl"
+#include "./vrmc_materials_mtoon_input.hlsl"
+#include "./vrmc_materials_mtoon_attribute.hlsl"
+#include "./vrmc_materials_mtoon_geometry_uv.hlsl"
+#include "./vrmc_materials_mtoon_geometry_normal.hlsl"
+#include "./vrmc_materials_mtoon_lighting_unity.hlsl"
+#include "./crc_face_overdraw.hlsl"
+#include "./crc_game_fade.hlsl"
+#include "./crc_game_shadow.hlsl"
+#include "./crc_game_shading.hlsl"
+
+// UnityPerMaterial に入れる案は採らない。配列は Properties に書けず、MToon 本体の CBUFFER の並びも変わる。
+// 長さはプラグインの EyeSettings.MaxHighlightCount と揃える
+#define MAX_HIGHLIGHTS 8
+float4 _IrisRect;
+half _UpperShadow;
+half4 _UpperShadowColor;
+half _UpperShadowHeight;
+half _UpperShadowSoftness;
+half _LowerGlow;
+half4 _LowerGlowColor;
+half _LowerGlowHeight;
+half _LowerGlowSoftness;
+half _LidFollow;
+half _LidCenter;
+float _HighlightCount;
+half _HighlightLightInfluence;
+half _IrisLightInfluence;
+/// Shape = (x, y, 幅, 高さ) / Params = (強さ, ロール [rad], にじみの幅, にじみの高さ) / Color = (芯の色 rgb, -) / Glow = (にじみの色 rgb, 不透明度 × にじみの強さ)
+float4 _HighlightShape[MAX_HIGHLIGHTS];
+float4 _HighlightParams[MAX_HIGHLIGHTS];
+float4 _HighlightColor[MAX_HIGHLIGHTS];
+float4 _HighlightGlow[MAX_HIGHLIGHTS];
+half _Parallax;
+float4 _EyeGaze;
+float4 _HeadRight;
+float4 _HeadUp;
+/// ゲームのリムの鋭さと持ち上げ（瞳はプラグインの設定を当てないので、ゲームの値をそのまま読む）
+half _RimPower;
+half _RimShift;
+
+/// 瞳の座標 q を、顔の右・上を軸にした座標へ写す。headPos は顔の右・上へ射影したカメラからの位置
+float2 CrcEye_ToHeadAligned(float2 q, float2 headPos)
+{
+    const float2 qx = ddx(q);
+    const float2 qy = ddy(q);
+    const float2 px = ddx(headPos);
+    const float2 py = ddy(headPos);
+    const float detP = px.x * py.y - py.x * px.y;
+    if (abs(detP) < 1e-14)
+    {
+        return q;
+    }
+    const float2 right = (qx * py.y - qy * px.y) / detP;
+    const float2 up = (qy * px.x - qx * py.x) / detP;
+    const float handed = (right.x * up.y - right.y * up.x) < 0 ? -1 : 1;
+    const float2 r = right * rsqrt(max(dot(right, right), 1e-12));
+    const float2 u = float2(-r.y, r.x) * handed;
+    return float2(dot(q, r), dot(q, u));
+}
+
+/// ハイライト 1 個の色。pixel は約 1 画素ぶんの瞳の座標で、芯の縁はその幅だけなめらかにする
+half3 CrcEye_Highlight(float2 p, float4 shape, float4 params, half3 coreColor, half4 glowColor, float pixel)
+{
+    if (min(shape.z, shape.w) <= 0)
+    {
+        return 0;
+    }
+    const float2 radii = shape.zw * 0.5;
+    float2 d = p - shape.xy;
+    float s;
+    float c;
+    sincos(params.y, s, c);
+    d = float2(c * d.x + s * d.y, -s * d.x + c * d.y);
+    // 楕円の縁までの正確な距離を求める案は採らない。重い。
+    const float2 e = d / radii;
+    const float r = length(e);
+    const float dist = (r - 1) / max(length(e / radii) / max(r, 1e-5), 1e-5);
+    const half core = saturate(0.5 - dist / pixel);
+    // 幅・高さが両方 0 のときも芯の縁の内側を 1 にする案は採らない。にじみ無しの縁に色の輪が出る
+    half glow = 0;
+    if (max(params.z, params.w) > 0)
+    {
+        // 縁までの距離をにじみの幅で割る案は採らない。幅と高さが違うとき斜めの向きの幅が決まらない
+        const float ro = length(d / (radii + max(params.zw, pixel)));
+        const float t = (r - 1) * ro / max(r - ro, 1e-5);
+        glow = r <= 1 ? 1 : pow(1 - saturate(t), 2);
+    }
+    return saturate(lerp(glowColor.rgb * (glowColor.a * glow), coreColor, core) * params.x);
+}
+
+/// 上まぶたの影と下側の明るさを掛けた瞳の色を返し、ハイライトの色（スクリーン合成した 0〜1）を highlight に返す
+half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 highlight)
+{
+    const float2 n = (uv - _IrisRect.xy) / max(_IrisRect.zw, 1e-4);
+    const float2 q = (n - 0.5) * float2(1, _IrisRect.w / max(_IrisRect.z, 1e-4));
+    // ワールド座標のまま射影する案は採らない。原点から離れた所で ddx / ddy が float の刻みに埋もれ、ハイライトの向きがちらつく
+    const float3 rel = positionWS - _WorldSpaceCameraPos;
+    const float2 headPos = float2(dot(rel, _HeadRight.xyz), dot(rel, _HeadUp.xyz));
+    const float2 s = CrcEye_ToHeadAligned(q, headPos);
+    const float pixel = max(length(fwidth(q)), 1e-5);
+
+    const half upperEdge = 1 - _UpperShadowHeight;
+    const half upperMask = smoothstep(upperEdge, upperEdge + max(_UpperShadowSoftness * _UpperShadowHeight, 1e-4), n.y) * _UpperShadow;
+    albedo = lerp(albedo, albedo * _UpperShadowColor.rgb, upperMask);
+
+    const half lowerMask = 1 - smoothstep(_LowerGlowHeight - max(_LowerGlowSoftness * _LowerGlowHeight, 1e-4), _LowerGlowHeight, n.y);
+    albedo = 1 - (1 - albedo) * (1 - _LowerGlowColor.rgb * (lowerMask * _LowerGlow));
+
+    const float2 gaze = float2(dot(_EyeGaze.xyz, _HeadRight.xyz), dot(_EyeGaze.xyz, _HeadUp.xyz));
+    // 一律に下へずらす案は採らない。笑顔のように下から閉じる目では下のハイライトがまぶたに隠れる
+    const float lidScale = 1 - _LidFollow * _LidClose;
+    // 視差の Y を縮めない案は採らない。目を上下へ向けているときハイライトが寄せる先 (_LidCenter) からずれる
+    const float2 p = s + gaze * _Parallax * float2(1, lidScale);
+
+    // ハイライト同士を足し合わせる案は採らない。重なった所やにじみの色が白へ飽和する
+    half3 remain = 1;
+    [unroll]
+    for (int i = 0; i < MAX_HIGHLIGHTS; i++)
+    {
+        if (i < _HighlightCount && _HighlightParams[i].x > 0)
+        {
+            float4 shape = _HighlightShape[i];
+            shape.y = lerp(_LidCenter, shape.y, lidScale);
+            remain *= 1 - CrcEye_Highlight(p, shape, _HighlightParams[i], _HighlightColor[i].rgb, _HighlightGlow[i], pixel);
+        }
+    }
+    highlight = 1 - remain;
+    return albedo;
+}
+
+/// ゲームの式で、白いアルベドが受ける明るさ（主光源・環境光・追加ライト・屋内の独自の影）
+half3 CrcEye_GameLight(const Varyings input, float3 normalWS)
+{
+    const UnityLighting lighting = GetUnityLighting(input, normalWS);
+    half3 light = CrcGame_ShadedColor(half3(1, 1, 1), half3(0, 0, 0), normalWS,
+        lighting.directLightColor, lighting.directLightDirection, lighting.directLightAttenuation.x, lighting.indirectLight, 0, 1);
+    #if defined(_ADDITIONAL_LIGHTS)
+    uint pixelLightCount = GetAdditionalLightsCount();
+    #if USE_FORWARD_PLUS
+    InputData inputData = (InputData)0;
+    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.pos);
+    inputData.positionWS = input.positionWS;
+    LIGHT_LOOP_BEGIN(pixelLightCount)
+        const UnityLighting additional = GetAdditionalUnityLighting(input, normalWS, lightIndex);
+        light += additional.directLightColor * additional.directLightAttenuation;
+    LIGHT_LOOP_END
+    #else
+    [loop] for (uint lightIndex = 0u; lightIndex < pixelLightCount; ++lightIndex)
+    {
+        const UnityLighting additional = GetAdditionalUnityLighting(input, normalWS, lightIndex);
+        light += additional.directLightColor * additional.directLightAttenuation;
+    }
+    #endif
+    #endif
+    // 瞳にも設定の陰影の濃さを当てる案は採らない。移植元の瞳は陰影の濃さを受けず、瞳の明るさが顔の設定で変わってしまう
+    return CrcGame_ApplyCustomShadow(light, input.positionWS, 1);
+}
+
+half4 MToonEyeFragment(const FragmentInput fragmentInput) : SV_Target
+{
+    const Varyings input = fragmentInput.varyings;
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    CrcFace_ClipEyeOccludedByOther(input.positionWS, input.pos);
+
+    const float2 uv = GetMToonGeometry_Uv(input.uv);
+    const half4 tex = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv) * _Color;
+    CrcGame_ClipOcclusionCut(input.positionWS, input.normalWS, input.pos.xy);
+    const float3 normalWS = GetMToonGeometry_Normal(input, fragmentInput.facing, uv);
+    const float3 viewDirWS = normalize(input.viewDirWS);
+    // ゲームのリムを明るさに入れない案は採らない。ゲームの瞳はリムを足したアルベドで照らす
+    const half rim = min(pow(abs(1 - saturate(dot(viewDirWS, normalWS)) + _RimShift), max(_RimPower, 1e-4)), 1);
+    const half3 light = CrcEye_GameLight(input, normalWS);
+
+    half4 col;
+    #if defined(CRC_EYE_HI)
+    const half3 hiAlbedo = tex.rgb + rim * _RimColor.rgb * CrcGame_RimMask(uv);
+    col = half4(saturate(hiAlbedo * lerp(1, light, _HighlightLightInfluence)), tex.a);
+    #else
+    half3 highlight;
+    const half3 albedo = CrcEye_ApplyGloss(tex.rgb, uv, input.positionWS, highlight) + rim * _RimColor.rgb * CrcGame_RimMask(uv);
+    // ハイライトを瞳のアルファで切り抜く案は採らない。白目へはみ出せない。
+    const half3 lit = saturate(highlight * lerp(1, light, _HighlightLightInfluence));
+    const half coverage = max(lit.r, max(lit.g, lit.b));
+    const half alpha = saturate(tex.a + coverage * (1 - tex.a));
+    const half3 color = (albedo * lerp(1, light, _IrisLightInfluence) * tex.a * (1 - lit) + lit) / max(alpha, 1e-4);
+    col = half4(color, alpha);
+    #endif
+
+    col.rgb = MixFog(col.rgb, input.fogFactorAndVertexLight.x);
+    return col;
+}
+
+#endif

@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <GameDir Condition="'$(GameDir)' == ''">$(GAME_DIR)</GameDir>
+    <ManagedDir>$(GameDir)\CRC 3D 3_Data\Managed</ManagedDir>
+  </PropertyGroup>
+  <Target Name="ValidateGameDir" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(ManagedDir)\UnityEngine.CoreModule.dll')"
+           Text="GameDir が CRC 3D 3 のインストール先ではありません: '$(GameDir)'。GAME_DIR 環境変数か dotnet test -p:GameDir を指定してください。" />
+  </Target>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(ManagedDir)\UnityEngine.InputLegacyModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/PartGroup.cs" Link="Linked/PartGroup.cs" />
+    <Compile Include="../../MTEUtils/KeyBind.cs" Link="Linked/KeyBind.cs" />
+    <Compile Include="../../src/MTEUtilsCrc/MTEUtils.cs" Link="Linked/MTEUtils.cs" />
+    <Compile Include="../../src/Input/HotkeyInputRule.cs" Link="Linked/Input/HotkeyInputRule.cs" />
+    <Compile Include="../../src/Input/FieldCursorRule.cs" Link="Linked/Input/FieldCursorRule.cs" />
+    <Compile Include="../../src/Input/ToggleKeyRule.cs" Link="Linked/Input/ToggleKeyRule.cs" />
+    <Compile Include="../../src/UI/WindowPlacementConfig.cs" Link="Linked/UI/WindowPlacementConfig.cs" />
+    <Compile Include="../../src/UI/HighlightSelection.cs" Link="Linked/UI/HighlightSelection.cs" />
+    <Compile Include="../../src/PartGroupRules.cs" Link="Linked/PartGroupRules.cs" />
+    <Compile Include="../../src/Game/CharacterFilter.cs" Link="Linked/Game/CharacterFilter.cs" />
+    <Compile Include="../../src/Game/CharacterNames.cs" Link="Linked/Game/CharacterNames.cs" />
+    <Compile Include="../../src/Game/EyeIrisLayer.cs" Link="Linked/Game/EyeIrisLayer.cs" />
+    <Compile Include="../../src/Rendering/HairShadowProjection.cs" Link="Linked/Rendering/HairShadowProjection.cs" />
+    <Compile Include="../../src/Rendering/RendererShadowRules.cs" Link="Linked/Rendering/RendererShadowRules.cs" />
+    <Compile Include="../../src/Rendering/CrcMainLight.cs" Link="Linked/Rendering/CrcMainLight.cs" />
+    <Compile Include="../../src/Rendering/FaceHalfShadowParams.cs" Link="Linked/Rendering/FaceHalfShadowParams.cs" />
+    <Compile Include="../../src/Rendering/MToonProps.cs" Link="Linked/Rendering/MToonProps.cs" />
+    <Compile Include="../../src/Rendering/IrisBounds.cs" Link="Linked/Rendering/IrisBounds.cs" />
+    <Compile Include="../../src/Rendering/ScleraBounds.cs" Link="Linked/Rendering/ScleraBounds.cs" />
+    <Compile Include="../../src/Rendering/ScleraTargets.cs" Link="Linked/Rendering/ScleraTargets.cs" />
+    <Compile Include="../../src/Rendering/EyelidClosure.cs" Link="Linked/Rendering/EyelidClosure.cs" />
+    <Compile Include="../../src/Rendering/EyeMaterialRules.cs" Link="Linked/Rendering/EyeMaterialRules.cs" />
+    <Compile Include="../../src/Rendering/EyeHighlightArrays.cs" Link="Linked/Rendering/EyeHighlightArrays.cs" />
+    <Compile Include="../../src/Rendering/MToonRenderState.cs" Link="Linked/Rendering/MToonRenderState.cs" />
+    <Compile Include="../../src/Rendering/GameKeywordSupport.cs" Link="Linked/Rendering/GameKeywordSupport.cs" />
+    <Compile Include="../../src/Rendering/CullModeRule.cs" Link="Linked/Rendering/CullModeRule.cs" />
+    <Compile Include="../../src/Rendering/MaterialSlotHistory.cs" Link="Linked/Rendering/MaterialSlotHistory.cs" />
+    <Compile Include="../../src/Rendering/RimParams.cs" Link="Linked/Rendering/RimParams.cs" />
+    <Compile Include="../../src/Rendering/OutlineParams.cs" Link="Linked/Rendering/OutlineParams.cs" />
+    <Compile Include="../../src/Rendering/ShadowRateParams.cs" Link="Linked/Rendering/ShadowRateParams.cs" />
+    <Compile Include="../../src/Rendering/GameShadingRule.cs" Link="Linked/Rendering/GameShadingRule.cs" />
+    <Compile Include="../../src/Rendering/ToonRampColors.cs" Link="Linked/Rendering/ToonRampColors.cs" />
+    <Compile Include="../../src/Rendering/ToonMaterialClassifier.cs" Link="Linked/Rendering/ToonMaterialClassifier.cs" />
+    <Compile Include="../../src/Rendering/PropertyRestoreSet.cs" Link="Linked/Rendering/PropertyRestoreSet.cs" />
+    <Compile Include="../../src/Settings/*.cs" Link="Linked/Settings/%(Filename)%(Extension)" />
+    <Content Include="../../assets/Config/**" Link="Config/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
