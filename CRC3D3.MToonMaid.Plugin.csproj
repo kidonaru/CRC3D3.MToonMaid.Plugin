@@ -107,16 +107,15 @@
     <Error Condition="'$(DeployDir)' == '$(DefaultDeployDir)' And !Exists('$(GameDir)\BepInEx\plugins')"
            Text="GameDir に BepInEx\plugins がありません: $(GameDir)" />
     <!-- 同梱プリセットは配備先に無いものだけ置く。ユーザーがウィンドウで同名のまま上書き保存したものを再配備で戻さない -->
-    <!-- 置き場所を GameDir 基準にする案は採らない。release.ps1 が DeployDir を staging にしたとき、ゲームの実フォルダへ書き、zip に入らない -->
     <ItemGroup>
-      <DeployConfig Include="assets\Config\**\*" />
-      <DeployConfig>
-        <Destination>$(DeployDir)\..\..\config\%(RecursiveDir)%(Filename)%(Extension)</Destination>
-      </DeployConfig>
-      <DeployConfigNew Include="@(DeployConfig)" Condition="!Exists('%(DeployConfig.Destination)')" />
+      <DeployPreset Include="assets\MToonMaid\**\*" />
+      <DeployPreset>
+        <Destination>$(DeployDir)\MToonMaid\%(RecursiveDir)%(Filename)%(Extension)</Destination>
+      </DeployPreset>
+      <DeployPresetNew Include="@(DeployPreset)" Condition="!Exists('%(DeployPreset.Destination)')" />
     </ItemGroup>
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployDir)" />
-    <Copy SourceFiles="@(DeployConfigNew)" DestinationFiles="@(DeployConfigNew->'%(Destination)')" />
+    <Copy SourceFiles="@(DeployPresetNew)" DestinationFiles="@(DeployPresetNew->'%(Destination)')" />
     <Message Importance="high" Text="配備完了: $(DeployDir)" />
   </Target>
 

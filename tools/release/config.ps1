@@ -18,9 +18,9 @@ $VersionFiles = @(
 # MTEUtils の著作権表示と許諾文は THIRD-PARTY-NOTICES.md に全文を載せる (zip 単体で読めるように)
 $RootFiles = @('README.md', 'LICENSE-UniVRM.txt', 'THIRD-PARTY-NOTICES.md')
 # zip に必ず入っているべきファイル (プラグインフォルダからの相対パス。DLL は常に確かめるので書かない)
-# シェーダーバンドルは DLL に埋め込むので書かない。同梱プリセットは BepInEx\config へ配備される
+# シェーダーバンドルは DLL に埋め込むので書かない
 $RequiredPaths = @(
-    '..\..\config\MToonMaid\Presets\デフォルト.xml',
-    '..\..\config\MToonMaid\EyePresets\デフォルト.xml',
-    '..\..\config\MToonMaid\EyePresets\サンプル.xml'
+    'MToonMaid\Presets\デフォルト.xml',
+    'MToonMaid\EyePresets\デフォルト.xml',
+    'MToonMaid\EyePresets\サンプル.xml'
 )

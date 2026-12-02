@@ -75,8 +75,9 @@ namespace CRC3D3.MToonMaid.Plugin
             var settingsRoot = Path.Combine(configRoot, "MToonMaid");
             _config = new PluginConfigStore(Path.Combine(configRoot, "MToonMaid.xml"), Log.LogWarning);
             _store = new MaidSettingsStore(settingsRoot, Log.LogWarning);
-            EyePresets = new PresetStore<EyePreset>(Path.Combine(settingsRoot, "EyePresets"), "瞳のプリセット", Log.LogWarning);
-            Presets = new PresetStore<MaidPreset>(Path.Combine(settingsRoot, "Presets"), "プリセット", Log.LogWarning);
+            var presetRoot = Path.Combine(Path.GetDirectoryName(Info.Location), "MToonMaid");
+            EyePresets = new PresetStore<EyePreset>(Path.Combine(presetRoot, "EyePresets"), "瞳のプリセット", Log.LogWarning);
+            Presets = new PresetStore<MaidPreset>(Path.Combine(presetRoot, "Presets"), "プリセット", Log.LogWarning);
             _toggleKey = ToggleKeyRule.Resolve(_config.Config.toggleWindow, Log.LogWarning);
             GameHotkeyGuard.Install(() => _toggleKey);
             SceneManager.sceneLoaded += OnSceneLoaded;

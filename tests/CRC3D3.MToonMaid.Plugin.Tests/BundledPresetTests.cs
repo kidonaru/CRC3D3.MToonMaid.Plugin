@@ -8,7 +8,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
 {
     public class BundledPresetTests
     {
-        private static string AssetsDir => Path.Combine(AppContext.BaseDirectory, "Config", "MToonMaid");
+        private static string AssetsDir => Path.Combine(AppContext.BaseDirectory, "MToonMaid");
 
         [Fact]
         public void 移植元のプリセットを読める()

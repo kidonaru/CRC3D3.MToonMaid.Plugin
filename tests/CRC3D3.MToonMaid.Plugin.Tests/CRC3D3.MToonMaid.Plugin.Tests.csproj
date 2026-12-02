@@ -60,6 +60,6 @@
     <Compile Include="../../src/Rendering/ToonMaterialClassifier.cs" Link="Linked/Rendering/ToonMaterialClassifier.cs" />
     <Compile Include="../../src/Rendering/PropertyRestoreSet.cs" Link="Linked/Rendering/PropertyRestoreSet.cs" />
     <Compile Include="../../src/Settings/*.cs" Link="Linked/Settings/%(Filename)%(Extension)" />
-    <Content Include="../../assets/Config/**" Link="Config/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../assets/MToonMaid/**" Link="MToonMaid/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

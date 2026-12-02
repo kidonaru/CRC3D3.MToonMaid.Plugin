@@ -28,7 +28,7 @@ COM3D2.5 版 `COM3D25.MToonMaid.Plugin` を CRC 3D 3（URP）へ移植するプ�
 
 - ビルド: `dotnet build -p:GameDir="D:\CRC 3D 3"`
 - テスト: `dotnet test tests/CRC3D3.MToonMaid.Plugin.Tests -p:GameDir="D:\CRC 3D 3"`
-- 配備: `dotnet build -p:GameDir="D:\CRC 3D 3" -p:Deploy=true`（ゲーム停止中のみ。配備先は `BepInEx\plugins\CRC3D3.MToonMaid.Plugin\` と `BepInEx\config\`）
+- 配備: `dotnet build -p:GameDir="D:\CRC 3D 3" -p:Deploy=true`（ゲーム停止中のみ。配備先は `BepInEx\plugins\CRC3D3.MToonMaid.Plugin\`。同梱プリセットはその下の `MToonMaid\`）
 
 ## 決まり
 
@@ -36,7 +36,7 @@ COM3D2.5 版 `COM3D25.MToonMaid.Plugin` を CRC 3D 3（URP）へ移植するプ�
 - 移植元 `W:\COM3D2_5\work\COM3D25.MToonMaid.Plugin`（コミット `ec1a662`）と `CRC3D3.FieldTweaks` は読むだけ
 - 名前空間は `CRC3D3.MToonMaid.Plugin`。MTEUtils 由来は `COM3D2.MotionTimelineEditor` のままにする
 - 設定・プリセット XML の要素名と値の意味は移植元から変えない。要素の追加は可。移植元の `Presets`・`EyePresets` を読めるようにする
-- 設定の場所は `BepInEx\config\MToonMaid.xml` と `BepInEx\config\MToonMaid\`（その下に `Presets\`・`EyePresets\`）
+- 設定の場所は `BepInEx\config\MToonMaid.xml` と `BepInEx\config\MToonMaid\`（キャラごとの設定）。プリセットは `BepInEx\plugins\CRC3D3.MToonMaid.Plugin\MToonMaid\` の下の `Presets\`・`EyePresets\`
 - `toggleWindow` の既定は `Alt+M`。開閉はホットキーだけにする
 - 対象は `GameMain.CharacterManager.allCharaList` のうち女性（`!boMAN`）、`status` が `CRC.Status.MaidStatus`、体が読み込み済みで表示中のキャラだけ
 - 移植元 README の機能一覧をすべて移植し、ゲーム独自の表現を維持する。OFF またはプラグインの除去でゲーム本来の見た目へ完全に戻す
