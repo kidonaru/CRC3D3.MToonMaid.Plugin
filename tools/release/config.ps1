@@ -24,3 +24,5 @@ $RequiredPaths = @(
     'MToonMaid\EyePresets\デフォルト.xml',
     'MToonMaid\EyePresets\サンプル.xml'
 )
+# Release Note から張るドキュメントサイトのページ
+$DocsUrl = 'https://kidonaru.github.io/CRC3D3.Docs/plugins/mtoon-maid'
