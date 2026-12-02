@@ -16,7 +16,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private const float OldHairShadowDefault = 1f;
 
         [XmlAttribute] public int version = CurrentVersion;
-        public bool enabled;
+        public bool enabled = true;
         public GroupSettings skin;
         public GroupSettings face;
         public GroupSettings hair;

@@ -157,7 +157,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             var path = Path.Combine(_dir, "a.xml");
             var s = new MaidSettings();
             s.FillMissing();
-            s.enabled = true;
+            s.enabled = false;
             s.hair.shadingShift = 0.3f;
             s.hair.rimColorOverride = true;
             s.hair.rimColor = new ColorData(0.1f, 0.2f, 0.3f, 1f);
@@ -166,7 +166,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             MaidSettingsStore.Save(path, s);
             var loaded = MaidSettingsStore.Load(path, _warnings.Add);
 
-            Assert.True(loaded.enabled);
+            Assert.False(loaded.enabled);
             Assert.Equal(0.3f, loaded.hair.shadingShift);
             Assert.False(loaded.hair.useGameShadowRate);
             Assert.True(loaded.hair.rimColorOverride);
@@ -175,12 +175,12 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Fact]
-        public void ファイルが無ければOFFの既定値()
+        public void ファイルが無ければONの既定値()
         {
             var store = new MaidSettingsStore(_dir, _warnings.Add);
             var s = store.Get("missing-guid");
 
-            Assert.False(s.enabled);
+            Assert.True(s.enabled);
             Assert.NotNull(s.skin);
             Assert.NotNull(s.costume.shadeColor);
         }
@@ -265,14 +265,14 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Fact]
-        public void 壊れたファイルはbakへ退避してOFF()
+        public void 壊れたファイルはbakへ退避して既定値()
         {
             var path = Path.Combine(_dir, "c.xml");
-            File.WriteAllText(path, "<MToonMaid><enabled>tr");
+            File.WriteAllText(path, "<MToonMaid><enabled>fa");
 
             var s = MaidSettingsStore.Load(path, _warnings.Add);
 
-            Assert.False(s.enabled);
+            Assert.True(s.enabled);
             Assert.False(File.Exists(path));
             Assert.True(File.Exists(path + ".bak"));
             Assert.Single(_warnings);
