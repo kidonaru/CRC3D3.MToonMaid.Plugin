@@ -59,6 +59,9 @@ Shader "CRC3D3/MToon10"
         _ShadowRateShift ("Shadow Rate Shift", Range(-1, 1)) = 0
         
         _ShadeStrength ("Shade Strength", Range(0, 2)) = 1
+        _HairFlatness ("Hair Flatness", Range(0, 1)) = 0
+        _CelTone ("Cel Tone", Range(0, 1)) = 0
+        _OutlineAccent ("Outline Accent", Range(0, 1)) = 0
         
         _ScleraRect ("Sclera Rect", Vector) = (0, 0, 0, 0)
         _ScleraColor ("Sclera Color", Color) = (1, 1, 1, 0)

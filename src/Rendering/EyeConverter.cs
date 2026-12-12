@@ -68,6 +68,7 @@ namespace CRC3D3.MToonMaid.Plugin
             m.SetFloat(MToonProps.EyeLidCenter, s.lidCenter);
             m.SetFloat(MToonProps.EyeHighlightLightInfluence, s.highlightLightInfluence);
             m.SetFloat(MToonProps.EyeIrisLightInfluence, s.irisLightInfluence);
+            m.SetFloat(MToonProps.EyeIrisLuster, s.irisLuster);
         }
 
         public static void ApplyEyeHi(Material m, EyeSettings s)

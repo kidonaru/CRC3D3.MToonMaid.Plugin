@@ -58,6 +58,9 @@ namespace CRC3D3.MToonMaid.Plugin
 
         public void ApplyGroup(Material m, MaterialBackup backup, GroupSettings settings)
         {
+            var flatHair = backup.group == PartGroup.Hair && backup.outlineFromTex && m.GetTexture(MToonProps.OutlineTex) != null;
+            m.SetFloat(MToonProps.HairFlatness, flatHair ? Mathf.Clamp01(settings.hairFlatness) : 0f);
+            m.SetFloat(MToonProps.CelTone, Mathf.Clamp01(settings.celTone));
             m.SetFloat(MToonProps.FaceHalfShadow, FaceHalfShadowParams.Enabled(settings.faceHalfShadow, backup.group) ? 1f : 0f);
             m.SetFloat(MToonProps.FaceHalfAngle, FaceHalfShadowParams.HalfAngle(settings.faceHalfAngle));
             m.SetFloat(MToonProps.FaceFullAngle, FaceHalfShadowParams.FullAngle(settings.faceHalfAngle, settings.faceFullAngle));
@@ -97,6 +100,7 @@ namespace CRC3D3.MToonMaid.Plugin
             properties.Write(material, MToonProps.OutlineWidthMode, outlineMode);
             properties.Write(material, MToonProps.OutlineWidth, settings.outlineWidth);
             properties.Write(material, MToonProps.OutlineNearDistance, settings.outlineNearDistance);
+            m.SetFloat(MToonProps.OutlineAccent, useGameWidth || !settings.outlineEnabled ? 0f : Mathf.Clamp01(settings.outlineAccent));
             properties.Write(material, MToonProps.OutlineLightingMix, settings.outlineLightingMix);
             properties.Write(material, MToonProps.UseOutlineTex, outlineSource == OutlineColorSource.Texture ? 1f : 0f);
             properties.Write(material, MToonProps.OutlineColor,

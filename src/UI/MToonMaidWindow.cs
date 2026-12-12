@@ -391,6 +391,9 @@ namespace CRC3D3.MToonMaid.Plugin
             var groupOnlyDef = _default;
 
             DrawSection(view, "陰影");
+            Slider(view, GroupSettingKeys.CelTone, "セル画調",
+                "明暗の差を抑えて影に青みを足す\n髪のベタ塗りと併用すると毛束の線と光沢を残す",
+                shown.celTone, 0f, 1f, def.celTone, (s, v) => s.celTone = v);
             ColorRow(view, GroupSettingKeys.ShadeColor, true, prefix + "影色", "影色",
                 "影側に掛ける色", shown.shadeColor, def.shadeColor, true, s => s.shadeColor);
             Slider(view, GroupSettingKeys.ShadeStrength, "陰影の濃さ",
@@ -416,6 +419,12 @@ namespace CRC3D3.MToonMaid.Plugin
             Slider(view, GroupSettingKeys.AdditionalLightShade, "追加ライトの影側",
                 "追加ライトが影側を照らす明るさ (光側に対する割合)\n0 で影側を照らさず、1 で光側と同じ明るさ (色は影色)",
                 shown.additionalLightShade, 0f, 1f, def.additionalLightShade, (s, v) => s.additionalLightShade = v);
+            if (Shows(GroupSettingKeys.HairFlatness))
+            {
+                Slider(view, GroupSettingKeys.HairFlatness, "髪のベタ塗り",
+                    "輪郭テクスチャの色を使って毛束の明暗を抑える\n輪郭テクスチャのない髪には効きません",
+                    shown.hairFlatness, 0f, 1f, groupOnlyDef.hairFlatness, (s, v) => s.hairFlatness = v);
+            }
             if (Shows(GroupSettingKeys.ReceiveShadows))
             {
                 Toggle(view, GroupSettingKeys.ReceiveShadows, "顔が影を受ける", "顔に他の物の落ち影を映す",
@@ -460,6 +469,9 @@ namespace CRC3D3.MToonMaid.Plugin
                 (s, v) => s.outlineGameWidthScale = v);
             Slider(view, GroupSettingKeys.OutlineWidth, "幅", "線の太さ",
                 shown.outlineWidth, 0f, 0.01f, def.outlineWidth, (s, v) => s.outlineWidth = v, FloatFieldType.F4);
+            Slider(view, GroupSettingKeys.OutlineAccent, "線の強弱",
+                "「ゲームの太さ」がオフのとき、左上の線を細く淡く、右下を太く描く\nセル画調では毛束の細かい線も減らす",
+                shown.outlineAccent, 0f, 1f, def.outlineAccent, (s, v) => s.outlineAccent = v);
             Slider(view, GroupSettingKeys.OutlineNearDistance, "頭打ちの距離",
                 "カメラがこれより近いと画面上の線の太さを一定にする (m)\nこれより遠いと離れるほど細くなる\n大きくすると遠くの線が太くなり、0 で線が消える",
                 shown.outlineNearDistance, 0f, 2f, def.outlineNearDistance, (s, v) => s.outlineNearDistance = v);
@@ -602,6 +614,10 @@ namespace CRC3D3.MToonMaid.Plugin
             DrawSection(view, "瞳全体");
             EyeSlider(view, "ライトの影響", "瞳にライトの明るさを掛ける割合\n0 でライトによらずテクスチャの色のまま",
                 eye.irisLightInfluence, 0f, 1f, def.irisLightInfluence, v => eye.irisLightInfluence = v, editable);
+            EyeSlider(view, "虹彩の透明感", "瞳の上に青い影、下に弧状の反射を重ね、ハイライトに角を付ける",
+                eye.irisLuster, 0f, 1f, def.irisLuster, v => eye.irisLuster = v, editable);
+            EyeToggle(view, "まつ毛を墨色にする", "上下のまつ毛を青みのある黒で描く",
+                eye.lashInk, v => eye.lashInk = v, editable);
 
             DrawSection(view, "上まぶたの影");
             EyeSlider(view, "強さ", "瞳の上側を影の色で暗くする濃さ",

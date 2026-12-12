@@ -43,6 +43,8 @@ namespace CRC3D3.MToonMaid.Plugin
         public bool colorEnabled;
         /// <summary>瞳に主光源・環境光・追加ライトの明るさを掛ける割合。0 はライトに関係なくテクスチャの色のまま</summary>
         public float irisLightInfluence = 0.85f;
+        public float irisLuster;
+        public bool lashInk;
 
         public float upperShadow;
         public ColorData upperShadowColor;
@@ -147,6 +149,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private void ClampValues()
         {
             upperShadow = Clamp01(upperShadow);
+            irisLuster = Clamp01(irisLuster);
             upperShadowHeight = Clamp01(upperShadowHeight);
             upperShadowSoftness = Clamp01(upperShadowSoftness);
             lowerGlow = Clamp01(lowerGlow);

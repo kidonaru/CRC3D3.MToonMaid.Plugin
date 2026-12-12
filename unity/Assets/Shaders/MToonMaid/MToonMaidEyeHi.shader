@@ -197,6 +197,7 @@ Shader "COM3D2/MToonMaidEyeHi"
         _LidCenter ("Lid Center", Range(-0.5, 0.5)) = 0
         _HighlightCount ("Highlight Count", Float) = 0
         _HighlightLightInfluence ("Highlight Light Influence", Range(0, 1)) = 1
+        _LashInk ("Lash Ink", Float) = 0
         _IrisLightInfluence ("Iris Light Influence", Range(0, 1)) = 1
         _Parallax ("Parallax", Range(-1, 1)) = 0.3
         _EyeGaze ("Eye Gaze (world)", Vector) = (0, 0, 0, 0)

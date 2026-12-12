@@ -29,6 +29,9 @@ struct Varyings
 #endif
     float3 viewDirWS : TEXCOORD4;
     float4 nyurinUv : TEXCOORD8;
+#if defined(MTOON_PASS_OUTLINE)
+    half outlineLight : TEXCOORD9;
+#endif
 
     MTOON_FOG_AND_LIGHTING_COORDS(5, 6, 7)
     

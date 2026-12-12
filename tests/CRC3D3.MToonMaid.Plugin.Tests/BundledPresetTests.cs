@@ -22,6 +22,64 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Fact]
+        public void アニメのプリセットで髪だけをベタ塗りにして既存プリセットで元に戻せる()
+        {
+            var store = new PresetStore<MaidPreset>(Path.Combine(AssetsDir, "Presets"), "プリセット", Assert.Fail);
+            store.Refresh();
+            var settings = new MaidSettings();
+            settings.ApplyPreset(store.Load("2Dアニメ"));
+            Assert.True(settings.Resolve(PartGroup.Hair).hairFlatness > 0f);
+            Assert.True(settings.Resolve(PartGroup.Face).celTone > 0f);
+            Assert.False(settings.Resolve(PartGroup.Face).outlineUseGameWidth);
+            Assert.False(settings.Resolve(PartGroup.Hair).useGameShadowRate);
+            Assert.Equal(0f, settings.Resolve(PartGroup.Face).hairFlatness);
+            Assert.Equal(0f, settings.Resolve(PartGroup.Skin).hairFlatness);
+            Assert.Equal(0f, settings.Resolve(PartGroup.Costume).hairFlatness);
+
+            settings.ApplyPreset(store.Load("デフォルト"));
+            Assert.Equal(0f, settings.Resolve(PartGroup.Hair).hairFlatness);
+            Assert.Equal(0f, settings.Resolve(PartGroup.Face).celTone);
+        }
+
+        [Fact]
+        public void アニメの輪郭は顔より前髪が細く旧プリセットで線の強弱が解除される()
+        {
+            var store = new PresetStore<MaidPreset>(Path.Combine(AssetsDir, "Presets"), "プリセット", Assert.Fail);
+            store.Refresh();
+            var settings = new MaidSettings();
+            settings.ApplyPreset(store.Load("2Dアニメ"));
+            var hair = settings.Resolve(PartGroup.Hair);
+            var face = settings.Resolve(PartGroup.Face);
+            Assert.False(hair.outlineUseGameWidth);
+            Assert.True(hair.outlineWidth < face.outlineWidth);
+            Assert.True(hair.outlineAccent > 0f);
+            Assert.True(face.outlineAccent > 0f);
+
+            settings.ApplyPreset(store.Load("デフォルト"));
+            Assert.Equal(0f, settings.Resolve(PartGroup.Hair).outlineAccent);
+            Assert.Equal(0f, settings.Resolve(PartGroup.Face).outlineAccent);
+        }
+
+        [Fact]
+        public void アニメの瞳は虹彩色を上書きせず反射と白目の影を重ねる()
+        {
+            var store = new PresetStore<EyePreset>(Path.Combine(AssetsDir, "EyePresets"), "瞳のプリセット", Assert.Fail);
+            store.Refresh();
+            var eye = store.Load("2Dアニメ").eye;
+            Assert.False(eye.colorEnabled);
+            Assert.True(eye.irisLuster > 0f);
+            Assert.True(eye.lashInk);
+            var original = store.Load("デフォルト").eye;
+            Assert.Equal(0f, original.irisLuster);
+            Assert.False(original.lashInk);
+            Assert.True(eye.scleraShadowEnabled);
+            Assert.True(eye.upperShadow > 0f);
+            Assert.True(eye.lowerGlow > 0f);
+            Assert.Contains(eye.highlights, h => h.y > 0f && h.strength > 0f);
+            Assert.Contains(eye.highlights, h => h.y < 0f && h.strength > 0f);
+        }
+
+        [Fact]
         public void 移植元の瞳のプリセットを読める()
         {
             var warnings = new List<string>();

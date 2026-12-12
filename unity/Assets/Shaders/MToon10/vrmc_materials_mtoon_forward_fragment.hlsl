@@ -32,6 +32,24 @@ half3 MToonFragment_AdditionalLight(const Varyings input, const float3 normalWS,
 }
 #endif
 
+half3 CrcCel_Hair(half3 flat, half3 source, float2 uv)
+{
+    // 毛束は U 方向に並ぶ。片側だけ明るい境界でも暗い側に線を残す。
+    const float pixelWidth = length(float2(ddx(uv.x), ddy(uv.x)));
+    const float2 offset = float2(min(1.65 * pixelWidth, 0.005), 0);
+    const half3 left = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv - offset).rgb;
+    const half3 right = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + offset).rgb;
+    const half3 luma = half3(0.299h, 0.587h, 0.114h);
+    const half value = dot(source, luma);
+    const half contrast = dot((left + right) * (0.5h * _Color.rgb) - source, luma);
+    const half aa = max(lerp(0.018h, 0.034h, _OutlineAccent), 0.65h * fwidth(contrast));
+    const half threshold = lerp(0.049h, 0.071h, _OutlineAccent);
+    const half strandMask = smoothstep(threshold - aa, threshold + aa, contrast) * (1 - smoothstep(0.0016, 0.005, pixelWidth));
+    const half shine = smoothstep(0.205h, 0.235h, value - dot(flat, luma));
+    const half3 hair = lerp(flat, half3(1, 0.91h, 0.88h), 0.38h * shine);
+    return lerp(hair, _OutlineColor.rgb, lerp(0.88h, 1.0h, _OutlineAccent) * strandMask);
+}
+
 half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
 {
     if (MToon_IsOutlinePass() && MToon_IsOutlineModeDisabled())
@@ -86,6 +104,23 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     MToon_PrefetchTextures(mtoonInput);
     // 明るい側の色にだけ重ねるのは採らない。陰の側は _ShadowTex を読み直すので、陰に入るほど乳輪・乳首が消える
     mtoonInput.shadowTexColor.rgb = CrcGame_ApplyNyurin(mtoonInput.shadowTexColor.rgb, input.nyurinUv);
+    #if !defined(MTOON_PASS_OUTLINE)
+    UNITY_BRANCH
+    if (_HairFlatness > 0)
+    {
+        // 髪の輪郭テクスチャには毛束の陰影が入っていない。透過は元の髪から取る。
+        const half3 ink = MTOON_SAMPLE_TEXTURE2D(_OutlineTex, uv).rgb;
+        half3 flat = lerp(ink, 1, 0.15h) * _Color.rgb;
+        UNITY_BRANCH
+        if (_CelTone > 0)
+        {
+            flat = lerp(flat, CrcCel_Hair(flat, litColor.rgb, uv), _CelTone);
+        }
+        mtoonInput.baseColor = lerp(litColor.rgb, flat, _HairFlatness);
+        mtoonInput.litColor = mtoonInput.baseColor * _ToonRampLitColor.rgb;
+        mtoonInput.shadowTexColor = lerp(mtoonInput.shadowTexColor, flat, _HairFlatness);
+    }
+    #endif
     const bool gameShading = CrcGame_UseGameShading();
     #if defined(MTOON_PASS_OUTLINE)
     const half3 gameRim = 0;
@@ -156,6 +191,10 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     col.rgb = CrcFace_Composite(col.rgb, litColor.a, input.positionWS, input.pos, input.viewDirWS);
     col.rgb = CrcGame_ApplyCustomShadow(col.rgb, input.positionWS, _ShadeStrength);
     col.rgb = CrcGame_ApplyHairFaceShadow(col.rgb, hairCoverage, faceFrontWeight, faceHalfLit);
+    const half3 cel = saturate(col.rgb) * half3(0.84h, 0.81h, 0.80h) + half3(0.077h, 0.08h, 0.12h);
+    col.rgb = lerp(col.rgb, cel, _CelTone);
+    #else
+    col.rgb = lerp(col.rgb, half3(0.28h, 0.30h, 0.34h), _OutlineAccent * input.outlineLight * input.outlineLight);
     #endif
 
 

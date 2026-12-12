@@ -16,6 +16,8 @@ namespace CRC3D3.MToonMaid.Plugin
         public float shadingToony = 0.95f;
         public float giEqualization = 0.9f;
         public float additionalLightShade = 1f;
+        public float hairFlatness;
+        public float celTone;
         public float hairShadow = 1.5f;
         public HairShadowMode hairShadowMode = HairShadowMode.Fixed;
         public float hairShadowOffsetX = 0.004f;
@@ -54,6 +56,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public float outlineWidth = 0.0008f;
         public float outlineNearDistance = 0.7f;
         public float outlineLightingMix = 0.5f;
+        public float outlineAccent;
         public bool outlineColorOverride;
         public ColorData outlineColor;
 
@@ -104,6 +107,8 @@ namespace CRC3D3.MToonMaid.Plugin
                 case GroupSettingKeys.ShadingToony: shadingToony = from.shadingToony; break;
                 case GroupSettingKeys.GiEqualization: giEqualization = from.giEqualization; break;
                 case GroupSettingKeys.AdditionalLightShade: additionalLightShade = from.additionalLightShade; break;
+                case GroupSettingKeys.HairFlatness: hairFlatness = from.hairFlatness; break;
+                case GroupSettingKeys.CelTone: celTone = from.celTone; break;
                 case GroupSettingKeys.HairShadow: hairShadow = from.hairShadow; break;
                 case GroupSettingKeys.HairShadowMode: hairShadowMode = from.hairShadowMode; break;
                 case GroupSettingKeys.HairShadowOffsetX: hairShadowOffsetX = from.hairShadowOffsetX; break;
@@ -123,6 +128,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 case GroupSettingKeys.OutlineWidth: outlineWidth = from.outlineWidth; break;
                 case GroupSettingKeys.OutlineNearDistance: outlineNearDistance = from.outlineNearDistance; break;
                 case GroupSettingKeys.OutlineLightingMix: outlineLightingMix = from.outlineLightingMix; break;
+                case GroupSettingKeys.OutlineAccent: outlineAccent = from.outlineAccent; break;
                 case GroupSettingKeys.OutlineColor:
                     outlineColorOverride = from.outlineColorOverride;
                     CopyColor(from.outlineColor, outlineColor);

@@ -8,6 +8,15 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         private const string GameHighlightShader = "MyURP/MyURPShader";
 
         [Theory]
+        [InlineData("crc2_face001_eyelashestopl", GameEyeShader, true)]
+        [InlineData("crc2_face001_EyelashesUnderR (Instance)", GameEyeShader, true)]
+        [InlineData("crc2_face001_eyelidl", GameEyeShader, false)]
+        [InlineData("crc2_face001_eyelashestopl", "Custom/Eye", false)]
+        [InlineData(null, GameEyeShader, false)]
+        public void ゲームの上下まつ毛だけを墨色の対象にする(string name, string shader, bool expected)
+            => Assert.Equal(expected, EyeMaterialRules.IsEyelash(name, shader));
+
+        [Theory]
         [InlineData(0, true)]
         [InlineData(1, true)]
         [InlineData(2, false)]

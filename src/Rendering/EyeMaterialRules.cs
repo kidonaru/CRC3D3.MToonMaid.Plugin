@@ -22,6 +22,10 @@ namespace CRC3D3.MToonMaid.Plugin
         public static bool IsScleraMaterialName(string materialName)
             => materialName != null && materialName.IndexOf("eyewhite", StringComparison.OrdinalIgnoreCase) >= 0;
 
+        public static bool IsEyelash(string materialName, string shaderName)
+            => shaderName == GameShaderName && materialName != null
+                && materialName.IndexOf("_eyelashes", StringComparison.OrdinalIgnoreCase) >= 0;
+
         public static List<int> FindScleraIndices(IList<string> materialNames)
         {
             var indices = new List<int>();

@@ -24,11 +24,33 @@ Varyings MToonVertex(const Attributes v)
         
         VertexPositionInfo position = MToon_GetOutlineVertex(v.vertex.xyz, v.normalOS, output.uv);
         #if defined(MTOON_PASS_OUTLINE)
+        const half screenWeight = max(_CelTone * _HairFlatness, _OutlineAccent);
         UNITY_BRANCH
         if (CrcGame_UseGameOutlineWidth() && !MToon_IsOutlineModeDisabled())
         {
             position = MToon_GetVertex(v.vertex.xyz, v.texcoord0);
             position.positionCS = CrcGame_OutlinePositionCS(position.positionWS.xyz, v.normalOS, v.tangentOS, v.smoothNormalTS, v.texcoord0);
+        }
+        else if (screenWeight > 0 && MToon_IsOutlineModeWorldCoordinates())
+        {
+            const VertexPositionInfo surface = MToon_GetVertex(v.vertex.xyz, v.texcoord0);
+            const float3 normalWS = MToon_TransformObjectToWorldNormal(v.normalOS);
+            const float2 normalVS = mul((float3x3)GetWorldToViewMatrix(), normalWS).xy;
+            const float2 direction = normalVS * rsqrt(max(dot(normalVS, normalVS), 0.12));
+            const float pressure = dot(direction, float2(0.61, -0.79));
+            output.outlineLight = saturate(-pressure);
+            const float width = MToon_GetOutlineVertex_OutlineWidth(output.uv)
+                * MToon_GetOutlineVertex_CappedDepth(surface.positionCS.w) * (1 + 0.45 * pressure * _OutlineAccent);
+            const float2 shift = mul((float3x3)GetViewToHClipMatrix(), float3(direction, 0)).xy * width;
+            // 首に隠れるあごの裏面を手前に寄せる。顔の前方にある唇は除く。
+            const float3 toCenter = _FaceHalfCenter.xyz - surface.positionWS.xyz;
+            const float underChin = dot(toCenter, _FaceHalfUp.xyz + _FaceHalfForward.xyz);
+            const float chin = smoothstep(0.03, 0.07, underChin) * saturate(-dot(normalWS, _FaceHalfUp.xyz));
+            const float bias = clamp(width * 5, 0, 0.006) * chin * _OutlineAccent;
+            float4 stroke = surface.positionCS + mul(GetViewToHClipMatrix(), float4(0, 0, bias, 0));
+            const float scale = 1 + (stroke.w - surface.positionCS.w) / max(surface.positionCS.w, 1e-5);
+            stroke.xy = (surface.positionCS.xy + shift) * scale;
+            position.positionCS = lerp(position.positionCS, stroke, screenWeight);
         }
         #endif
         output.pos = position.positionCS;

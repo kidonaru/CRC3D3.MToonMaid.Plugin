@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MToonMaidPreset version="1">
+  <common>
+    <shadeColor r="0.81" g="0.69" b="0.76" />
+    <useGameShadowRate>false</useGameShadowRate>
+    <shadingShift>0.2</shadingShift>
+    <shadingToony>0.985</shadingToony>
+    <giEqualization>1</giEqualization>
+    <additionalLightShade>0.4</additionalLightShade>
+    <rimColorOverride>true</rimColorOverride>
+    <celTone>0.74</celTone>
+    <outlineUseGameWidth>false</outlineUseGameWidth>
+    <outlineWidth>0.00083</outlineWidth>
+    <outlineAccent>0.72</outlineAccent>
+    <outlineNearDistance>0.75</outlineNearDistance>
+    <outlineLightingMix>0</outlineLightingMix>
+    <outlineColorOverride>true</outlineColorOverride>
+    <outlineColor r="0.072" g="0.04" b="0.064" />
+  </common>
+  <skin>
+    <shadeColor r="0.915" g="0.77" b="0.81" />
+    <celTone>0.94</celTone>
+    <outlineWidth>0.00115</outlineWidth>
+    <overrides>
+      <string>celTone</string>
+      <string>outlineWidth</string>
+      <string>shadeColor</string>
+    </overrides>
+  </skin>
+  <face>
+    <celTone>0.94</celTone>
+    <outlineWidth>0.00124</outlineWidth>
+    <outlineAccent>0.9</outlineAccent>
+    <shadeColor r="0.915" g="0.77" b="0.81" />
+    <shadeStrength>0.5</shadeStrength>
+    <shadingShift>0.42</shadingShift>
+    <hairShadow>1.42</hairShadow>
+    <hairShadowSoftness>0.25</hairShadowSoftness>
+    <faceFrontShadowStrength>0.38</faceFrontShadowStrength>
+    <overrides>
+      <string>outlineAccent</string>
+      <string>celTone</string>
+      <string>outlineWidth</string>
+      <string>shadeColor</string>
+      <string>shadeStrength</string>
+      <string>shadingShift</string>
+      <string>hairShadow</string>
+      <string>hairShadowSoftness</string>
+      <string>faceFrontShadowStrength</string>
+    </overrides>
+  </face>
+  <hair>
+    <celTone>0.74</celTone>
+    <hairFlatness>0.98</hairFlatness>
+    <shadeColor r="0.89" g="0.74" b="0.76" />
+    <rimColorOverride>true</rimColorOverride>
+    <rimColor r="0.7" g="0.53" b="0.49" />
+    <rimFresnelPowerScale>0.27</rimFresnelPowerScale>
+    <rimLiftOffset>0.035</rimLiftOffset>
+    <rimLightingMix>0.12</rimLightingMix>
+    <outlineWidth>0.00108</outlineWidth>
+    <outlineAccent>0.78</outlineAccent>
+    <overrides>
+      <string>outlineAccent</string>
+      <string>celTone</string>
+      <string>hairFlatness</string>
+      <string>rimColor</string>
+      <string>rimFresnelPowerScale</string>
+      <string>rimLiftOffset</string>
+      <string>rimLightingMix</string>
+      <string>shadeColor</string>
+      <string>outlineWidth</string>
+    </overrides>
+  </hair>
+</MToonMaidPreset>

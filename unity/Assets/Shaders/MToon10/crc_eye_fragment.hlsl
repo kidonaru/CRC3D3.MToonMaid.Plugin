@@ -33,6 +33,8 @@ half _LidCenter;
 float _HighlightCount;
 half _HighlightLightInfluence;
 half _IrisLightInfluence;
+half _IrisLuster;
+half _LashInk;
 /// Shape = (x, y, 幅, 高さ) / Params = (強さ, ロール [rad], にじみの幅, にじみの高さ) / Color = (芯の色 rgb, -) / Glow = (にじみの色 rgb, 不透明度 × にじみの強さ)
 float4 _HighlightShape[MAX_HIGHLIGHTS];
 float4 _HighlightParams[MAX_HIGHLIGHTS];
@@ -81,7 +83,7 @@ half3 CrcEye_Highlight(float2 p, float4 shape, float4 params, half3 coreColor, h
     d = float2(c * d.x + s * d.y, -s * d.x + c * d.y);
     // 楕円の縁までの正確な距離を求める案は採らない。重い。
     const float2 e = d / radii;
-    const float r = length(e);
+    const float r = lerp(length(e), sqrt(length(e * e)), _IrisLuster);
     const float dist = (r - 1) / max(length(e / radii) / max(r, 1e-5), 1e-5);
     const half core = saturate(0.5 - dist / pixel);
     // 幅・高さが両方 0 のときも芯の縁の内側を 1 にする案は採らない。にじみ無しの縁に色の輪が出る
@@ -113,6 +115,25 @@ half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 hi
 
     const half lowerMask = 1 - smoothstep(_LowerGlowHeight - max(_LowerGlowSoftness * _LowerGlowHeight, 1e-4), _LowerGlowHeight, n.y);
     albedo = 1 - (1 - albedo) * (1 - _LowerGlowColor.rgb * (lowerMask * _LowerGlow));
+
+    if (_IrisLuster > 0)
+    {
+        const float2 iris = s * float2(1, _IrisRect.z / max(_IrisRect.w, 1e-4));
+        const half radius = length(iris);
+        const half inner = 1 - smoothstep(0.447h, 0.475h + pixel, radius);
+        const half sky = smoothstep(-0.19h, 0.27h, iris.y + 0.18h * iris.x);
+        const half3 depth = lerp(half3(0.10h, 0.16h, 0.26h), half3(0.24h, 0.38h, 0.56h), sky);
+        half3 glass = lerp(albedo, depth, 0.16h + 0.56h * sky);
+        // 反射の位置は頭の向きに揃え、瞳孔と外周は暗く残す。
+        const half arc = iris.y + 0.26h - 0.67h * iris.x * iris.x;
+        const half band = 1 - smoothstep(0.055h, 0.055h + pixel, abs(arc + 0.07h * iris.x));
+        const half glint = 1 - smoothstep(1 - pixel * 5, 1 + pixel * 5,
+            abs(iris.x + 0.16h) * 5.0h + abs(iris.y + 0.23h - iris.x * 0.28h) * 8.0h);
+        const half3 reflection = half3(0.12h, 0.31h, 0.38h) * band + half3(0.32h, 0.46h, 0.54h) * glint;
+        glass += (1 - glass) * reflection * smoothstep(0.12h, 0.23h, radius);
+        glass = lerp(half3(0.055h, 0.079h, 0.13h), glass, inner);
+        albedo = lerp(albedo, glass, _IrisLuster);
+    }
 
     const float2 gaze = float2(dot(_EyeGaze.xyz, _HeadRight.xyz), dot(_EyeGaze.xyz, _HeadUp.xyz));
     // 一律に下へずらす案は採らない。笑顔のように下から閉じる目では下のハイライトがまぶたに隠れる
@@ -184,6 +205,12 @@ half4 MToonEyeFragment(const FragmentInput fragmentInput) : SV_Target
     #if defined(CRC_EYE_HI)
     const half3 hiAlbedo = tex.rgb + rim * _RimColor.rgb * CrcGame_RimMask(uv);
     col = half4(saturate(hiAlbedo * lerp(1, light, _HighlightLightInfluence)), tex.a);
+    if (_LashInk > 0)
+    {
+        const half value = dot(tex.rgb, half3(0.299h, 0.587h, 0.114h));
+        const half3 ink = half3(0.033h, 0.048h, 0.077h) + value * half3(0.34h, 0.42h, 0.53h);
+        col.rgb = ink * lerp(1, light, 0.35h);
+    }
     #else
     half3 highlight;
     const half3 albedo = CrcEye_ApplyGloss(tex.rgb, uv, input.positionWS, highlight) + rim * _RimColor.rgb * CrcGame_RimMask(uv);

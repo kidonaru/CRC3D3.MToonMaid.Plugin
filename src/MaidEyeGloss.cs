@@ -126,7 +126,8 @@ namespace CRC3D3.MToonMaid.Plugin
             var originalName = EyeMaterialRules.ResolveBackupShaderName(current != null ? current.name : null,
                 entry?.backup.shader != null ? entry.backup.shader.name : null, own);
             var isEye = EyeMaterialRules.IsEye(key.index, originalName);
-            if (!isEye && !EyeMaterialRules.IsHighlight(key.index, originalName, hasRightHighlight))
+            var isLash = settings.lashInk && EyeMaterialRules.IsEyelash(material.name, originalName);
+            if (!isEye && !isLash && !EyeMaterialRules.IsHighlight(key.index, originalName, hasRightHighlight))
             {
                 if (entry != null)
                     Release(id, entry);
@@ -134,7 +135,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 return;
             }
             var target = isEye ? _converter.EyeShader
-                : settings.hideEyeHighlight ? _converter.HiddenShader : _converter.EyeHiShader;
+                : settings.hideEyeHighlight && !isLash ? _converter.HiddenShader : _converter.EyeHiShader;
             // シェーダーが同じなら設定を書かない案は採らない。走査の前に変えた設定が、複製には届いていない。
             var changed = entry == null || adopted || current != target;
             if (entry == null)
@@ -170,7 +171,10 @@ namespace CRC3D3.MToonMaid.Plugin
                 if (isEye)
                     EyeConverter.Apply(material, settings);
                 else if (target == _converter.EyeHiShader)
+                {
+                    material.SetFloat(MToonProps.LashInk, isLash ? 1f : 0f);
                     EyeConverter.ApplyEyeHi(material, settings);
+                }
             }
             if (isEye)
                 UpdateIris(entry, eyeFile);

@@ -39,7 +39,11 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string RimLightingMix = "_RimLightingMix";
         public const string OutlineWidthMode = "_OutlineWidthMode";
         public const string OutlineLightingMix = "_OutlineLightingMix";
+        public const string OutlineAccent = "_OutlineAccent";
         public const string UseOutlineTex = "_UseOutlineTex";
+        public const string OutlineTex = "_OutlineTex";
+        public const string HairFlatness = "_HairFlatness";
+        public const string CelTone = "_CelTone";
         public const string ShadingShiftTex = "_ShadingShiftTex";
         public const string UvAnimMaskTex = "_UvAnimMaskTex";
 
@@ -105,6 +109,8 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string EyeGaze = "_EyeGaze";
         public const string EyeHighlightLightInfluence = "_HighlightLightInfluence";
         public const string EyeIrisLightInfluence = "_IrisLightInfluence";
+        public const string EyeIrisLuster = "_IrisLuster";
+        public const string LashInk = "_LashInk";
         public const string EyeHeadRight = "_HeadRight";
         public const string EyeHeadUp = "_HeadUp";
 
