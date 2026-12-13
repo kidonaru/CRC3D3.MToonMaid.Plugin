@@ -86,7 +86,9 @@ namespace CRC3D3.MToonMaid.Plugin
             // 布や肌に描かれた陰影と照明の影が重なるのを抑える。
             properties.Write(material, MToonProps.ShadingShiftFactor, settings.shadingShift + 0.15f * cloth + 0.293f * skin);
             properties.Write(material, MToonProps.ShadingToonyFactor, settings.shadingToony * (1f - 0.065f * skin));
-            var shadeStrength = ShadowRateParams.ClampShadeStrength(settings.shadeStrength);
+            var shadeStrength = backup.slotCategory == "bra" || backup.slotCategory == "panz"
+                ? 0f
+                : ShadowRateParams.ClampShadeStrength(settings.shadeStrength);
             properties.Write(material, MToonProps.ShadeStrength, shadeStrength * (1f - 0.22f * cloth - 0.213f * skin));
             properties.Write(material, MToonProps.ShadeColor, ToColor(settings.shadeColor));
             properties.Write(material, MToonProps.ToonRampLitColor, Color.white);
