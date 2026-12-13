@@ -58,6 +58,7 @@ half _ShadowRateShift;
 half _ShadeStrength;
 half _HairFlatness;
 half _CelHairLineScale;
+half4 _CelHairBase;
 half _CelBackHair;
 half _CelSideHair;
 half _CelTone;

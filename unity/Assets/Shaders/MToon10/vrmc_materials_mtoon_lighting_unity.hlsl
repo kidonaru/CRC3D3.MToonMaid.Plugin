@@ -33,9 +33,12 @@ UnityLighting GetUnityLighting(const Varyings input, const half3 normalWS)
         const half balance = CrcGame_IndoorBalanceScale(mainColor, ambient);
 
         UnityLighting output;
-        output.indirectLight = ambient * balance;
-        output.indirectLightEqualized = ambientEqualized * balance;
-        output.directLightColor = mainColor * balance;
+        // 屋内は主光源が黒でも、環境光の一部にセル画の陰影を付ける。
+        const half cel = CrcGame_Indoor() * (1 - CrcGame_Outdoor()) * _CelTone;
+        const half3 key = lerp(ambient, ambientEqualized, _GiEqualization) * cel;
+        output.indirectLight = ambient * (1 - cel) * balance;
+        output.indirectLightEqualized = ambientEqualized * (1 - cel) * balance;
+        output.directLightColor = (mainColor + key) * balance;
         output.directLightDirection = mainDirection;
         output.directLightAttenuation = shadow * mainLight.distanceAttenuation;
         return output;

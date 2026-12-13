@@ -509,7 +509,11 @@ namespace CRC3D3.MToonMaid.Plugin
             {
                 ScanMaterialCore(material, skin, rendererId, index, active, group, settings);
                 if (material.shader == _converter.MToonShader && _entries.ContainsKey(material.GetInstanceID()))
+                {
+                    if (group == PartGroup.Hair)
+                        material.SetColor(MToonProps.CelHairBase, HairBaseColor(skin));
                     ReportUnsupported(material);
+                }
             }
             catch (Exception exception)
             {
@@ -531,6 +535,27 @@ namespace CRC3D3.MToonMaid.Plugin
                 _unsupportedReported.Remove(material.GetInstanceID());
                 ReportFailure(material, exception);
             }
+        }
+
+        private static Color HairBaseColor(TBodySkin skin)
+        {
+            var textures = skin.m_mp?.savedTexDatas;
+            if (textures == null || !textures.TryGetValue("基本", out var texture))
+                return Color.clear;
+            var data = texture?.savedInfColData;
+            if (data == null || data.infColType != InfinityColorTexMgr2.InfColData.COLOR_TYPE.GRADA_COLOR)
+                return Color.clear;
+            var colors = data.gradaColDef?.multi_col.m_grada;
+            if (colors == null || colors.Length == 0)
+                return Color.clear;
+
+            // 低彩度の髪は輪郭色を残し、鮮やかな髪ほど基本色で面を塗る。
+            var main = colors[0];
+            var rgb = EyeColorHsl.ToColor(main.m_nMainHue, main.m_nMainChroma, main.m_nMainBrightness);
+            var color = Color.Lerp(new Color(rgb.r, rgb.g, rgb.b), Color.white, 0.15f);
+            var chroma = color.maxColorComponent - Mathf.Min(color.r, Mathf.Min(color.g, color.b));
+            color.a = Mathf.InverseLerp(0.15f, 0.55f, chroma);
+            return color;
         }
 
         private void ScanMaterialCore(Material material, TBodySkin skin, int rendererId, int index, bool active, PartGroup group, GroupSettings settings)
