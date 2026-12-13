@@ -617,26 +617,36 @@ namespace CRC3D3.MToonMaid.Plugin
             DrawSection(view, "瞳全体");
             EyeSlider(view, "ライトの影響", "瞳にライトの明るさを掛ける割合\n0 でライトによらずテクスチャの色のまま",
                 eye.irisLightInfluence, 0f, 1f, def.irisLightInfluence, v => eye.irisLightInfluence = v, editable);
-            EyeSlider(view, "虹彩の透明感", "瞳の上に青い影、下に弧状の反射を重ね、ハイライトに角を付ける",
+            EyeSlider(view, "虹彩の透明感", "瞳の上に影、下に弧状の反射を重ねる",
                 eye.irisLuster, 0f, 1f, def.irisLuster, v => eye.irisLuster = v, editable);
+            EyeToggle(view, "瞳色連動にHSVを使う", "虹彩から色相・彩度・明度をずらして影と反射を作る\nオフで従来の色相連動に戻す",
+                eye.useIrisHsv, v => eye.useIrisHsv = v, editable);
             EyeToggle(view, "まつ毛を墨色にする", "上下のまつ毛を青みのある黒で描く",
                 eye.lashInk, v => eye.lashInk = v, editable);
 
             DrawSection(view, "上まぶたの影");
+            EyeSlider(view, "影の瞳色連動", "上まぶたと虹彩の影に瞳の色を使う割合\n0 で固定色、1 で最大",
+                eye.irisShadowTint, 0f, 1f, def.irisShadowTint, v => eye.irisShadowTint = v, editable);
+            if (eye.useIrisHsv && eye.irisShadowTint > 0f)
+                DrawEyeHsv(view, eye.shadowOffset, def.shadowOffset, editable);
             EyeSlider(view, "強さ", "瞳の上側を影の色で暗くする濃さ",
                 eye.upperShadow, 0f, 1f, def.upperShadow, v => eye.upperShadow = v, editable);
             EyeColorRow(view, "瞳/上まぶたの影の色", "色", "瞳の上側に掛ける影の色",
-                eye.upperShadowColor, def.upperShadowColor, editable);
+                eye.upperShadowColor, def.upperShadowColor, editable && (!eye.useIrisHsv || eye.irisShadowTint < 1f));
             EyeSlider(view, "高さ", "影が瞳の上端から届く範囲 (瞳の高さに対する割合)",
                 eye.upperShadowHeight, 0f, 1f, def.upperShadowHeight, v => eye.upperShadowHeight = v, editable);
             EyeSlider(view, "ぼかし", "影の下端をぼかす幅 (影の高さに対する割合)",
                 eye.upperShadowSoftness, 0f, 1f, def.upperShadowSoftness, v => eye.upperShadowSoftness = v, editable);
 
             DrawSection(view, "下側の明るさ");
+            EyeSlider(view, "反射の瞳色連動", "虹彩の下側の光に瞳の色を使う割合\nHSV使用時はハイライトの色を番号ごとに設定",
+                eye.irisReflectionTint, 0f, 1f, def.irisReflectionTint, v => eye.irisReflectionTint = v, editable);
+            if (eye.useIrisHsv && eye.irisReflectionTint > 0f)
+                DrawEyeHsv(view, eye.reflectionOffset, def.reflectionOffset, editable);
             EyeSlider(view, "強さ", "瞳の下側を明るくする強さ",
                 eye.lowerGlow, 0f, 1f, def.lowerGlow, v => eye.lowerGlow = v, editable);
             EyeColorRow(view, "瞳/下側の明るさの色", "色", "瞳の下側を明るくする色 (スクリーンで重ねる)",
-                eye.lowerGlowColor, def.lowerGlowColor, editable);
+                eye.lowerGlowColor, def.lowerGlowColor, editable && (!eye.useIrisHsv || eye.irisReflectionTint < 1f));
             EyeSlider(view, "高さ", "明るさが瞳の下端から届く範囲 (瞳の高さに対する割合)",
                 eye.lowerGlowHeight, 0f, 1f, def.lowerGlowHeight, v => eye.lowerGlowHeight = v, editable);
             EyeSlider(view, "ぼかし", "明るさの上端をぼかす幅 (明るさの高さに対する割合)",
@@ -674,6 +684,18 @@ namespace CRC3D3.MToonMaid.Plugin
                 eye.scleraColor, def.scleraColor, editable && eye.scleraColorOverride);
         }
 
+        private void DrawEyeHsv(GUIView view, EyeHsvOffset offset, EyeHsvOffset def, bool editable)
+        {
+            EyeSlider(view, "色相差 (°)", "左右それぞれの虹彩を基準に色相を回す角度",
+                offset.hue, -180f, 180f, def.hue, v => offset.hue = v, editable);
+            EyeSlider(view, "彩度差 (%)", "虹彩の彩度に加える値。彩度が60%なら、+15 で75%",
+                offset.saturation, -100f, 100f, def.saturation, v => offset.saturation = v, editable);
+            EyeSlider(view, "彩度倍率", "彩度差を加えた後の彩度に掛ける値。1でそのまま、0で無彩色",
+                offset.saturationScale, 0f, 1f, def.saturationScale, v => offset.saturationScale = v, editable);
+            EyeSlider(view, "明度差 (%)", "虹彩の明度に加える値。明度が60%なら、-35 で25%",
+                offset.value, -100f, 100f, def.value, v => offset.value = v, editable);
+        }
+
         private void DrawEyeHighlights(GUIView view, EyeSettings eye, EyeSettings def, bool editable)
         {
             EyeToggle(view, "eye_hi を消す", "ゲームの瞳のハイライト (eye_hi) を表示しない\n下のハイライトだけで描きたいときに使う",
@@ -688,21 +710,29 @@ namespace CRC3D3.MToonMaid.Plugin
             var hEditable = editable && hasHighlight;
             EyeSlider(view, "強さ", "このハイライトの濃さ",
                 h.strength, 0f, 1f, hd.strength, v => h.strength = v, hEditable);
-            EyeColorRow(view, "瞳/ハイライト" + (_highlightIndex + 1) + "の色", "色", "ハイライトの楕円の内側の色",
-                h.color, hd.color, hEditable);
+            if (eye.useIrisHsv)
+                EyeToggle(view, "虹彩の色を使う", "この光の芯だけを虹彩の色に合わせる。オフで固定色に戻す",
+                    h.useIrisColor, v => h.useIrisColor = v, hEditable);
+            if (eye.useIrisHsv && h.useIrisColor)
+                DrawEyeHsv(view, h.irisOffset, hd.irisOffset, hEditable);
+            else
+                EyeColorRow(view, "瞳/ハイライト" + (_highlightIndex + 1) + "の色", "色", "ハイライトの内側の色",
+                    h.color, hd.color, hEditable);
             PairRow(view, "位置", "瞳の中心からの位置 (瞳の幅を 1 とした値)\nX は画面の右、Y は上がプラス", "X", "Y",
                 h.x, h.y, -EyeSettings.MaxHighlightOffset, EyeSettings.MaxHighlightOffset, hd.x, hd.y,
                 (a, b) => { h.x = a; h.y = b; }, hEditable);
-            PairRow(view, "大きさ", "楕円の横 (W) と縦 (H) の直径 (瞳の幅を 1 とした値)", "W", "H",
+            PairRow(view, "大きさ", "横幅 (W) と高さ (H) (瞳の幅を 1 とした値)", "W", "H",
                 h.width, h.height, 0f, EyeSettings.MaxHighlightSize, hd.width, hd.height,
                 (a, b) => { h.width = a; h.height = b; }, hEditable);
-            EyeSlider(view, "ロール", "楕円の傾き (度)\n画面上で反時計回りがプラス",
+            EyeSlider(view, "角の強さ", "0 で楕円、1 で角の丸い四角形",
+                h.squareness, 0f, 1f, hd.squareness, v => h.squareness = v, hEditable);
+            EyeSlider(view, "ロール", "ハイライトの傾き (度)\n画面上で反時計回りがプラス",
                 h.roll, -EyeSettings.MaxHighlightRoll, EyeSettings.MaxHighlightRoll, hd.roll, v => h.roll = v, hEditable);
             EyeColorRow(view, "瞳/ハイライト" + (_highlightIndex + 1) + "のにじみの色", "にじみの色",
-                "楕円の縁から外へにじむ光の色\nアルファで不透明度を決める", h.glowColor, hd.glowColor, hEditable, true);
+                "縁から外へにじむ光の色\nアルファで不透明度を決める", h.glowColor, hd.glowColor, hEditable, true);
             EyeSlider(view, "にじみの強さ", "にじみの濃さの倍率 (1 で等倍)",
                 h.glowStrength, 0f, EyeSettings.MaxGlowStrength, hd.glowStrength, v => h.glowStrength = v, hEditable);
-            PairRow(view, "にじみの幅", "楕円の縁から外へにじませる幅\nW は横、H は縦の向き (瞳の幅を 1 とした値)", "W", "H",
+            PairRow(view, "にじみの幅", "縁から外へにじませる幅\nW は横、H は縦の向き (瞳の幅を 1 とした値)", "W", "H",
                 h.glowWidth, h.glowHeight, 0f, EyeSettings.MaxGlowWidth, hd.glowWidth, hd.glowHeight,
                 (a, b) => { h.glowWidth = a; h.glowHeight = b; }, hEditable);
 

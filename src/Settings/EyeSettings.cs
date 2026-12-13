@@ -1,11 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Xml.Serialization;
 
 namespace CRC3D3.MToonMaid.Plugin
 {
+    public class EyeHsvOffset
+    {
+        [XmlAttribute] public float hue;
+        [XmlAttribute] public float saturation;
+        [XmlAttribute, System.ComponentModel.DefaultValue(1f)] public float saturationScale = 1f;
+        [XmlAttribute] public float value;
+    }
+
     /// <summary>
     /// 瞳のハイライト 1 個分。位置・大きさは瞳の幅を 1 とした値で、位置は瞳の中心から画面の右・上がプラス。
-    /// 大きさは楕円の直径、ロールは度 (画面上で反時計回りがプラス)、にじみの幅 / 高さは楕円の横 / 縦の軸の向きに縁から外へ広げる幅。
+    /// ロールは度 (画面上で反時計回りがプラス)。角の強さは 0 で楕円、1 で角丸の四角形。
     /// color は楕円の内側 (芯) の色、glowColor のアルファはにじみの不透明度。glowStrength はにじみの濃さの倍率 (1 で等倍)
     /// </summary>
     public class EyeHighlightSettings
@@ -15,7 +24,10 @@ namespace CRC3D3.MToonMaid.Plugin
         public float y;
         public float width = 0.1f;
         public float height = 0.1f;
+        public float squareness = float.NaN;
         public float roll;
+        public bool useIrisColor;
+        public EyeHsvOffset irisOffset = new EyeHsvOffset();
         public ColorData color;
         public ColorData glowColor;
         public float glowStrength = 1f;
@@ -44,6 +56,11 @@ namespace CRC3D3.MToonMaid.Plugin
         /// <summary>瞳に主光源・環境光・追加ライトの明るさを掛ける割合。0 はライトに関係なくテクスチャの色のまま</summary>
         public float irisLightInfluence = 0.85f;
         public float irisLuster;
+        public bool useIrisHsv;
+        public float irisShadowTint;
+        public float irisReflectionTint;
+        public EyeHsvOffset shadowOffset = new EyeHsvOffset { hue = -15f, saturation = 15f, value = -35f };
+        public EyeHsvOffset reflectionOffset = new EyeHsvOffset { hue = 10f, saturation = -25f, value = 30f };
         public bool lashInk;
 
         public float upperShadow;
@@ -133,7 +150,7 @@ namespace CRC3D3.MToonMaid.Plugin
         /// <summary>[追加] で足すハイライト。瞳の中心の小さな丸</summary>
         public static EyeHighlightSettings CreateNewHighlight()
         {
-            return new EyeHighlightSettings { color = DefaultCoreColor(), glowColor = DefaultGlowColor() };
+            return new EyeHighlightSettings { squareness = 0f, color = DefaultCoreColor(), glowColor = DefaultGlowColor() };
         }
 
         private static ColorData DefaultCoreColor()
@@ -150,6 +167,10 @@ namespace CRC3D3.MToonMaid.Plugin
         {
             upperShadow = Clamp01(upperShadow);
             irisLuster = Clamp01(irisLuster);
+            irisShadowTint = Clamp01(irisShadowTint);
+            irisReflectionTint = Clamp01(irisReflectionTint);
+            ClampOffset(shadowOffset);
+            ClampOffset(reflectionOffset);
             upperShadowHeight = Clamp01(upperShadowHeight);
             upperShadowSoftness = Clamp01(upperShadowSoftness);
             lowerGlow = Clamp01(lowerGlow);
@@ -169,15 +190,26 @@ namespace CRC3D3.MToonMaid.Plugin
             foreach (var h in highlights)
             {
                 h.strength = Clamp01(h.strength);
+                ClampOffset(h.irisOffset);
                 h.x = Clamp(h.x, -MaxHighlightOffset, MaxHighlightOffset);
                 h.y = Clamp(h.y, -MaxHighlightOffset, MaxHighlightOffset);
                 h.width = Clamp(h.width, 0f, MaxHighlightSize);
                 h.height = Clamp(h.height, 0f, MaxHighlightSize);
+                // 旧設定を初めて読み込むときだけ、従来の形を各光に引き継ぐ。
+                h.squareness = float.IsNaN(h.squareness) ? irisLuster : Clamp01(h.squareness);
                 h.roll = Clamp(h.roll, -MaxHighlightRoll, MaxHighlightRoll);
                 h.glowWidth = Clamp(h.glowWidth, 0f, MaxGlowWidth);
                 h.glowHeight = Clamp(h.glowHeight, 0f, MaxGlowWidth);
                 h.glowStrength = Clamp(h.glowStrength, 0f, MaxGlowStrength);
             }
+        }
+
+        private static void ClampOffset(EyeHsvOffset offset)
+        {
+            offset.hue = float.IsNaN(offset.hue) ? 0f : Clamp(offset.hue, -180f, 180f);
+            offset.saturation = float.IsNaN(offset.saturation) ? 0f : Clamp(offset.saturation, -100f, 100f);
+            offset.saturationScale = float.IsNaN(offset.saturationScale) ? 1f : Clamp01(offset.saturationScale);
+            offset.value = float.IsNaN(offset.value) ? 0f : Clamp(offset.value, -100f, 100f);
         }
 
         private static float Clamp01(float v)

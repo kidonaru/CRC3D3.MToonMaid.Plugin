@@ -63,12 +63,17 @@ namespace CRC3D3.MToonMaid.Plugin
             m.SetVectorArray(MToonProps.EyeHighlightParams, packed.parameters);
             m.SetVectorArray(MToonProps.EyeHighlightColor, packed.colors);
             m.SetVectorArray(MToonProps.EyeHighlightGlow, packed.glows);
+            m.SetVectorArray(MToonProps.EyeHighlightHsv, packed.hsv);
             m.SetFloat(MToonProps.EyeParallax, s.parallax);
             m.SetFloat(MToonProps.EyeLidFollow, s.lidFollow);
             m.SetFloat(MToonProps.EyeLidCenter, s.lidCenter);
             m.SetFloat(MToonProps.EyeHighlightLightInfluence, s.highlightLightInfluence);
             m.SetFloat(MToonProps.EyeIrisLightInfluence, s.irisLightInfluence);
             m.SetFloat(MToonProps.EyeIrisLuster, s.irisLuster);
+            m.SetFloat(MToonProps.EyeUseIrisHsv, s.useIrisHsv ? 1f : 0f);
+            m.SetVector(MToonProps.EyeIrisTint, new Vector4(s.irisShadowTint, s.irisReflectionTint, 0f, 0f));
+            m.SetVector(MToonProps.EyeIrisShadowHsv, EyeHighlightArrays.PackHsv(s.shadowOffset));
+            m.SetVector(MToonProps.EyeIrisReflectionHsv, EyeHighlightArrays.PackHsv(s.reflectionOffset));
         }
 
         public static void ApplyEyeHi(Material m, EyeSettings s)

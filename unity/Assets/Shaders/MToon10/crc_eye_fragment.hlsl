@@ -4,6 +4,7 @@
 // CRC_EYE_HI を定義すると、ゲームのハイライトの板（eye_hi）を残すシェーダーになる
 
 #include "./vrmc_materials_mtoon_render_pipeline.hlsl"
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 #include "./vrmc_materials_mtoon_define.hlsl"
 #include "./vrmc_materials_mtoon_utility.hlsl"
 #include "./vrmc_materials_mtoon_input.hlsl"
@@ -34,12 +35,17 @@ float _HighlightCount;
 half _HighlightLightInfluence;
 half _IrisLightInfluence;
 half _IrisLuster;
+half _UseIrisHsv;
+half4 _IrisTint;
+half4 _IrisShadowHsv;
+half4 _IrisReflectionHsv;
 half _LashInk;
-/// Shape = (x, y, 幅, 高さ) / Params = (強さ, ロール [rad], にじみの幅, にじみの高さ) / Color = (芯の色 rgb, -) / Glow = (にじみの色 rgb, 不透明度 × にじみの強さ)
+/// Shape = (x, y, 幅, 高さ) / Params = (強さ, ロール [rad], にじみの幅, にじみの高さ) / Color = (芯の色 rgb, 角の強さ) / Glow = (にじみの色 rgb, 不透明度 × にじみの強さ)
 float4 _HighlightShape[MAX_HIGHLIGHTS];
 float4 _HighlightParams[MAX_HIGHLIGHTS];
 float4 _HighlightColor[MAX_HIGHLIGHTS];
 float4 _HighlightGlow[MAX_HIGHLIGHTS];
+float4 _HighlightHsv[MAX_HIGHLIGHTS];
 half _Parallax;
 float4 _EyeGaze;
 float4 _HeadRight;
@@ -69,7 +75,7 @@ float2 CrcEye_ToHeadAligned(float2 q, float2 headPos)
 }
 
 /// ハイライト 1 個の色。pixel は約 1 画素ぶんの瞳の座標で、芯の縁はその幅だけなめらかにする
-half3 CrcEye_Highlight(float2 p, float4 shape, float4 params, half3 coreColor, half4 glowColor, float pixel)
+half3 CrcEye_Highlight(float2 p, float4 shape, float4 params, half4 coreColor, half4 glowColor, float pixel)
 {
     if (min(shape.z, shape.w) <= 0)
     {
@@ -83,7 +89,7 @@ half3 CrcEye_Highlight(float2 p, float4 shape, float4 params, half3 coreColor, h
     d = float2(c * d.x + s * d.y, -s * d.x + c * d.y);
     // 楕円の縁までの正確な距離を求める案は採らない。重い。
     const float2 e = d / radii;
-    const float r = lerp(length(e), sqrt(length(e * e)), _IrisLuster);
+    const float r = lerp(length(e), sqrt(length(e * e)), coreColor.w);
     const float dist = (r - 1) / max(length(e / radii) / max(r, 1e-5), 1e-5);
     const half core = saturate(0.5 - dist / pixel);
     // 幅・高さが両方 0 のときも芯の縁の内側を 1 にする案は採らない。にじみ無しの縁に色の輪が出る
@@ -95,7 +101,23 @@ half3 CrcEye_Highlight(float2 p, float4 shape, float4 params, half3 coreColor, h
         const float t = (r - 1) * ro / max(r - ro, 1e-5);
         glow = r <= 1 ? 1 : pow(1 - saturate(t), 2);
     }
-    return saturate(lerp(glowColor.rgb * (glowColor.a * glow), coreColor, core) * params.x);
+    return saturate(lerp(glowColor.rgb * (glowColor.a * glow), coreColor.rgb, core) * params.x);
+}
+
+half3 CrcEye_ShiftHsv(half3 hsv, half4 offset)
+{
+    // 無彩色に近い虹彩では、わずかな色差を彩度補正で強調しない。
+    offset.y *= smoothstep(0, 0.1h, hsv.y);
+    half2 sv = saturate(hsv.yz + offset.yz);
+    sv.x *= offset.w;
+    return HsvToRgb(half3(frac(hsv.x + offset.x), sv));
+}
+
+half3 CrcEye_Tint(half3 color, half3 hue, half3 shifted, half strength)
+{
+    const half low = min(color.r, min(color.g, color.b));
+    const half high = max(color.r, max(color.g, color.b));
+    return lerp(color, _UseIrisHsv > 0 ? shifted : low + (high - low) * hue, strength);
 }
 
 /// 上まぶたの影と下側の明るさを掛けた瞳の色を返し、ハイライトの色（スクリーン合成した 0〜1）を highlight に返す
@@ -109,31 +131,55 @@ half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 hi
     const float2 s = CrcEye_ToHeadAligned(q, headPos);
     const float pixel = max(length(fwidth(q)), 1e-5);
 
+    half3 base = 0;
+    if (_IrisLuster > 0 || _IrisTint.x > 0 || _IrisTint.y > 0 || (_UseIrisHsv > 0 && _HighlightCount > 0))
+    {
+        // 瞳孔と縁を避け、左右の虹彩から地色を取る。
+        const half3 left = MTOON_SAMPLE_TEXTURE2D(_MainTex, _IrisRect.xy + _IrisRect.zw * float2(0.24, 0.33)).rgb;
+        const half3 right = MTOON_SAMPLE_TEXTURE2D(_MainTex, _IrisRect.xy + _IrisRect.zw * float2(0.76, 0.33)).rgb;
+        base = (left + right) * 0.5h * _Color.rgb;
+    }
+    half3 hsv = 0, hue = 0, shadow = 0, reflection = 0;
+    half shadowTint = _IrisTint.x;
+    half reflectionTint = _IrisTint.y;
+    if (_UseIrisHsv > 0)
+    {
+        hsv = RgbToHsv(saturate(base));
+        shadow = CrcEye_ShiftHsv(hsv, _IrisShadowHsv);
+        reflection = CrcEye_ShiftHsv(hsv, _IrisReflectionHsv);
+    }
+    else
+    {
+        const half low = min(base.r, min(base.g, base.b));
+        const half chroma = max(base.r, max(base.g, base.b)) - low;
+        hue = (base - low) / max(chroma, 0.001h);
+        const half weight = smoothstep(0.02h, 0.12h, chroma);
+        shadowTint *= weight;
+        reflectionTint *= weight;
+    }
+
     const half upperEdge = 1 - _UpperShadowHeight;
     const half upperMask = smoothstep(upperEdge, upperEdge + max(_UpperShadowSoftness * _UpperShadowHeight, 1e-4), n.y) * _UpperShadow;
-    albedo = lerp(albedo, albedo * _UpperShadowColor.rgb, upperMask);
+    albedo = lerp(albedo, albedo * CrcEye_Tint(_UpperShadowColor.rgb, hue, shadow, shadowTint), upperMask);
 
     const half lowerMask = 1 - smoothstep(_LowerGlowHeight - max(_LowerGlowSoftness * _LowerGlowHeight, 1e-4), _LowerGlowHeight, n.y);
-    albedo = 1 - (1 - albedo) * (1 - _LowerGlowColor.rgb * (lowerMask * _LowerGlow));
+    albedo = 1 - (1 - albedo) * (1 - CrcEye_Tint(_LowerGlowColor.rgb, hue, reflection, reflectionTint) * (lowerMask * _LowerGlow));
 
     if (_IrisLuster > 0)
     {
         const float2 iris = s * float2(1, _IrisRect.z / max(_IrisRect.w, 1e-4));
         const half radius = length(iris);
         const half inner = 1 - smoothstep(0.447h, 0.475h + pixel, radius);
-        // 虹彩の左右から地色を取り、下側に描き込まれた光の粒を一つの面にまとめる。
-        const half3 left = MTOON_SAMPLE_TEXTURE2D(_MainTex, _IrisRect.xy + _IrisRect.zw * float2(0.24, 0.33)).rgb;
-        const half3 right = MTOON_SAMPLE_TEXTURE2D(_MainTex, _IrisRect.xy + _IrisRect.zw * float2(0.76, 0.33)).rgb;
-        const half3 base = (left + right) * 0.5h * _Color.rgb;
         const half sky = smoothstep(-0.14h, 0.16h, iris.y - 0.20h * iris.x);
         const half3 depth = lerp(half3(0.13h, 0.21h, 0.32h), half3(0.30h, 0.45h, 0.61h), sky);
         const half lit = smoothstep(0.15h, 0.42h, max(albedo.r, max(albedo.g, albedo.b)));
         half3 glass = lerp(albedo, base, lit * (1 - sky));
-        glass = lerp(glass, depth, 0.18h + 0.59h * sky);
+        const half3 shade = CrcEye_Tint(depth, hue, shadow * lerp(0.5h, 1, sky), shadowTint);
+        glass = lerp(glass, shade, 0.18h + 0.59h * sky);
         const half glint = 1 - smoothstep(1 - pixel * 5, 1 + pixel * 5,
             abs(iris.x + 0.21h) * 6.0h + abs(iris.y + 0.23h - iris.x * 0.28h) * 10.0h);
-        glass += (1 - glass) * half3(0.32h, 0.46h, 0.54h) * glint;
-        glass = lerp(half3(0.055h, 0.079h, 0.13h), glass, inner);
+        glass += (1 - glass) * CrcEye_Tint(half3(0.32h, 0.46h, 0.54h), hue, reflection * 0.54h, reflectionTint) * glint;
+        glass = lerp(CrcEye_Tint(half3(0.055h, 0.079h, 0.13h), hue, shadow * 0.21h, shadowTint), glass, inner);
         albedo = lerp(albedo, glass, _IrisLuster);
     }
 
@@ -152,10 +198,13 @@ half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 hi
         {
             float4 shape = _HighlightShape[i];
             shape.y = lerp(_LidCenter, shape.y, lidScale);
-            remain *= 1 - CrcEye_Highlight(p, shape, _HighlightParams[i], _HighlightColor[i].rgb, _HighlightGlow[i], pixel);
+            half4 core = _HighlightColor[i];
+            if (_UseIrisHsv > 0 && _HighlightHsv[i].w >= 0)
+                core.rgb = CrcEye_ShiftHsv(hsv, _HighlightHsv[i]);
+            remain *= 1 - CrcEye_Highlight(p, shape, _HighlightParams[i], core, _HighlightGlow[i], pixel);
         }
     }
-    highlight = 1 - remain;
+    highlight = _UseIrisHsv > 0 ? 1 - remain : CrcEye_Tint(1 - remain, hue, 0, reflectionTint);
     return albedo;
 }
 

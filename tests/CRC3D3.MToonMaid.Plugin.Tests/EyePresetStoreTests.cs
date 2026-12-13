@@ -47,6 +47,48 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Fact]
+        public void 影と反射と各ハイライトを異なる虹彩色補正で保存できる()
+        {
+            var store = new PresetStore<EyePreset>(_dir, "瞳のプリセット", Assert.Fail);
+            var preset = CreatePreset();
+            preset.eye.useIrisHsv = true;
+            preset.eye.shadowOffset.hue = -70f;
+            preset.eye.reflectionOffset.value = 51f;
+            preset.eye.highlights[1].useIrisColor = true;
+            preset.eye.highlights[1].irisOffset.saturation = -66f;
+            preset.eye.highlights[1].irisOffset.saturationScale = 0.65f;
+            Assert.True(store.Save("虹彩基準", preset));
+
+            var eye = store.Load("虹彩基準").eye;
+            Assert.True(eye.useIrisHsv);
+            Assert.Equal(-70f, eye.shadowOffset.hue);
+            Assert.Equal(51f, eye.reflectionOffset.value);
+            Assert.False(eye.highlights[0].useIrisColor);
+            Assert.True(eye.highlights[1].useIrisColor);
+            Assert.Equal(-66f, eye.highlights[1].irisOffset.saturation);
+            Assert.Equal(0.65f, eye.highlights[1].irisOffset.saturationScale);
+            Assert.Equal(1f, eye.shadowOffset.saturationScale);
+            Assert.Equal(0.2f, eye.highlights[0].color.g);
+        }
+
+        [Fact]
+        public void ハイライトごとに異なる角の強さを保存できる()
+        {
+            var store = new PresetStore<EyePreset>(_dir, "瞳のプリセット", Assert.Fail);
+            var preset = CreatePreset();
+            preset.eye.irisLuster = 0.76f;
+            preset.eye.highlights[0].squareness = 0f;
+            preset.eye.highlights[1].squareness = 0.6f;
+            preset.eye.highlights[2].squareness = 1f;
+            Assert.True(store.Save("形の組み合わせ", preset));
+
+            var highlights = store.Load("形の組み合わせ").eye.highlights;
+            Assert.Equal(0f, highlights[0].squareness);
+            Assert.Equal(0.6f, highlights[1].squareness);
+            Assert.Equal(1f, highlights[2].squareness);
+        }
+
+        [Fact]
         public void 保存して読み直すと同じ値になる()
         {
             var store = new PresetStore<EyePreset>(_dir, "瞳のプリセット", _warnings.Add);
@@ -54,6 +96,8 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             var preset = CreatePreset();
             preset.eye.scleraShadowEnabled = true;
             preset.eye.scleraShadowBend = 0.6f;
+            preset.eye.irisShadowTint = 0.65f;
+            preset.eye.irisReflectionTint = 0.4f;
             preset.eye.colorEnabled = true;
             Assert.True(store.Save("青い瞳", preset));
             var loaded = store.Load("青い瞳");
@@ -63,6 +107,8 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             Assert.Equal(0.2f, loaded.eye.upperShadow);
             Assert.True(loaded.eye.scleraShadowEnabled);
             Assert.Equal(0.6f, loaded.eye.scleraShadowBend);
+            Assert.Equal(0.65f, loaded.eye.irisShadowTint);
+            Assert.Equal(0.4f, loaded.eye.irisReflectionTint);
             Assert.Equal(3, loaded.eye.highlights.Count);
             Assert.Equal(0.2f, loaded.eye.highlights[0].color.g);
             Assert.Equal(10, loaded.color.left.mainHue);

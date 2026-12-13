@@ -113,6 +113,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string EyeHighlightParams = "_HighlightParams";
         public const string EyeHighlightColor = "_HighlightColor";
         public const string EyeHighlightGlow = "_HighlightGlow";
+        public const string EyeHighlightHsv = "_HighlightHsv";
         public const string EyeLidFollow = "_LidFollow";
         public const string EyeLidCenter = "_LidCenter";
         public const string EyeLidClose = "_LidClose";
@@ -121,6 +122,10 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string EyeHighlightLightInfluence = "_HighlightLightInfluence";
         public const string EyeIrisLightInfluence = "_IrisLightInfluence";
         public const string EyeIrisLuster = "_IrisLuster";
+        public const string EyeUseIrisHsv = "_UseIrisHsv";
+        public const string EyeIrisTint = "_IrisTint";
+        public const string EyeIrisShadowHsv = "_IrisShadowHsv";
+        public const string EyeIrisReflectionHsv = "_IrisReflectionHsv";
         public const string LashInk = "_LashInk";
         public const string EyeHeadRight = "_HeadRight";
         public const string EyeHeadUp = "_HeadUp";

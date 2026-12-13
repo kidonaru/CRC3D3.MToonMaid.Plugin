@@ -4,6 +4,11 @@
     <hideEyeHighlight>true</hideEyeHighlight>
     <irisLightInfluence>0.32</irisLightInfluence>
     <irisLuster>0.76</irisLuster>
+    <useIrisHsv>true</useIrisHsv>
+    <irisShadowTint>1</irisShadowTint>
+    <irisReflectionTint>1</irisReflectionTint>
+    <shadowOffset hue="-171" saturation="-22" saturationScale="0.65" value="-36" />
+    <reflectionOffset hue="-180" saturation="-38" saturationScale="0.65" value="0" />
     <lashInk>true</lashInk>
     <upperShadow>0.68</upperShadow>
     <upperShadowColor r="0.4" g="0.56" b="0.9" />
@@ -28,7 +33,10 @@
         <y>0.16</y>
         <width>0.7</width>
         <height>0.46</height>
+        <squareness>0.16</squareness>
         <roll>23</roll>
+        <useIrisColor>true</useIrisColor>
+        <irisOffset hue="-164.8" saturation="-14.6" saturationScale="0.65" value="-14.4" />
         <color r="0.35" g="0.52" b="0.84" />
         <glowStrength>0.32</glowStrength>
         <glowHeight>0.12</glowHeight>
@@ -38,18 +46,24 @@
         <strength>1</strength>
         <x>-0.22</x>
         <y>0.22</y>
-        <width>0.275</width>
-        <height>0.28</height>
+        <width>0.25</width>
+        <height>0.263</height>
+        <squareness>0.82</squareness>
         <roll>16</roll>
+        <useIrisColor>true</useIrisColor>
+        <irisOffset hue="-83.9" saturation="-71.9" value="1.6" />
         <color r="1" g="0.99" b="1" />
         <glowStrength>0.33</glowStrength>
       </EyeHighlightSettings>
       <EyeHighlightSettings>
         <strength>1</strength>
-        <x>-0.08</x>
-        <y>0.128</y>
-        <width>0.078</width>
-        <height>0.074</height>
+        <x>-0.05</x>
+        <y>0.123</y>
+        <width>0.072</width>
+        <height>0.072</height>
+        <squareness>0</squareness>
+        <useIrisColor>true</useIrisColor>
+        <irisOffset hue="-179.9" saturation="-62.9" value="1.6" />
         <color r="0.9" g="0.96" b="1" />
         <glowStrength>0</glowStrength>
       </EyeHighlightSettings>
@@ -57,9 +71,12 @@
         <strength>0.47</strength>
         <x>0.28</x>
         <y>0.026</y>
-        <width>0.28</width>
-        <height>0.155</height>
+        <width>0.26</width>
+        <height>0.136</height>
+        <squareness>0.36</squareness>
         <roll>27</roll>
+        <useIrisColor>true</useIrisColor>
+        <irisOffset hue="174.9" saturation="-37.9" saturationScale="0.65" value="1.6" />
         <color r="0.65" g="0.89" b="1" />
         <glowStrength>0</glowStrength>
       </EyeHighlightSettings>
@@ -67,18 +84,24 @@
         <strength>0.96</strength>
         <x>0.41</x>
         <y>-0.03</y>
-        <width>0.09</width>
-        <height>0.075</height>
+        <width>0.078</width>
+        <height>0.078</height>
+        <squareness>0</squareness>
+        <useIrisColor>true</useIrisColor>
+        <irisOffset hue="0" saturation="-72.9" value="1.6" />
         <color r="1" g="1" b="1" />
         <glowStrength>0</glowStrength>
       </EyeHighlightSettings>
       <EyeHighlightSettings>
         <strength>0.67</strength>
-        <x>0.145</x>
-        <y>-0.301</y>
-        <width>0.36</width>
-        <height>0.23</height>
-        <roll>26</roll>
+        <x>0.179</x>
+        <y>-0.273</y>
+        <width>0.34</width>
+        <height>0.183</height>
+        <squareness>0.48</squareness>
+        <roll>32</roll>
+        <useIrisColor>true</useIrisColor>
+        <irisOffset hue="19.7" saturation="-50.9" value="1.6" />
         <color r="1" g="0.94" b="0.78" />
         <glowStrength>0.15</glowStrength>
       </EyeHighlightSettings>
@@ -86,9 +109,12 @@
         <strength>0.43</strength>
         <x>-0.032</x>
         <y>0.012</y>
-        <width>0.105</width>
-        <height>0.182</height>
+        <width>0.077</width>
+        <height>0.135</height>
+        <squareness>0.08</squareness>
         <roll>31</roll>
+        <useIrisColor>true</useIrisColor>
+        <irisOffset hue="-157.3" saturation="-54.9" value="1.6" />
         <color r="0.82" g="0.86" b="1" />
         <glowStrength>0</glowStrength>
       </EyeHighlightSettings>
@@ -96,9 +122,12 @@
         <x>0.105</x>
         <y>0.295</y>
         <roll>39</roll>
-        <width>0.275</width>
-        <height>0.18</height>
+        <width>0.245</width>
+        <height>0.148</height>
+        <squareness>0.38</squareness>
         <strength>0.39</strength>
+        <useIrisColor>true</useIrisColor>
+        <irisOffset hue="171.1" saturation="-19.6" saturationScale="0.65" value="-8.4" />
         <color r="0.42" g="0.78" b="0.9" />
         <glowStrength>0.12</glowStrength>
       </EyeHighlightSettings>

@@ -53,6 +53,46 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             => Assert.Equal(expected, EyeHighlightArrays.ClampCount(count));
 
         [Fact]
+        public void 虹彩基準の光と固定色の光を混ぜても色補正は独立する()
+        {
+            var settings = EyeSettingsWithHighlights(2);
+            var h = settings.highlights[1];
+            h.useIrisColor = true;
+            h.irisOffset = new EyeHsvOffset { hue = -90f, saturation = -25f, value = 30f };
+            var packed = EyeHighlightArrays.Pack(settings);
+            Assert.True(packed.hsv[0].w < 0f);
+            AssertVector(packed.hsv[1], -0.25f, -0.25f, 0.30f, 1f);
+            AssertVector(packed.hsv[7], 0f, 0f, 0f, 0f);
+
+            h.irisOffset.saturationScale = 0f;
+            AssertVector(EyeHighlightArrays.Pack(settings).hsv[1], -0.25f, -0.25f, 0.30f, 0f);
+            h.useIrisColor = false;
+            Assert.True(EyeHighlightArrays.Pack(settings).hsv[1].w < 0f);
+            Assert.Equal(-90f, h.irisOffset.hue);
+        }
+
+        [Fact]
+        public void 透明感を変えてもハイライトごとの角の強さは変わらない()
+        {
+            var settings = EyeSettingsWithHighlights(3);
+            settings.irisLuster = 0.76f;
+            settings.highlights[0].squareness = 0f;
+            settings.highlights[1].squareness = 1f;
+
+            var colors = EyeHighlightArrays.Pack(settings).colors;
+            Assert.Equal(0f, colors[0].w);
+            Assert.Equal(1f, colors[1].w);
+            Assert.Equal(0f, colors[2].w);
+
+            settings.irisLuster = 0.4f;
+            settings.FillMissing();
+            colors = EyeHighlightArrays.Pack(settings).colors;
+            Assert.Equal(0f, colors[0].w);
+            Assert.Equal(1f, colors[1].w);
+            Assert.Equal(0f, colors[2].w);
+        }
+
+        [Fact]
         public void Pack_MoreThan8Highlights_KeepsFirst8()
         {
             var packed = EyeHighlightArrays.Pack(EyeSettingsWithHighlights(9));

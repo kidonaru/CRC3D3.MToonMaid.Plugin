@@ -50,6 +50,67 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Fact]
+        public void 虹彩色補正の範囲を制限し未指定のハイライトは固定色で読む()
+        {
+            var s = LoadXml("<MToonMaid version=\"1\"><eye>"
+                + "<shadowOffset hue=\"-210\" saturation=\"-110\" saturationScale=\"-1\" value=\"-120\"/>"
+                + "<reflectionOffset hue=\"220\" saturation=\"115\" saturationScale=\"2\" value=\"110\"/>"
+                + "<highlights><EyeHighlightSettings /><EyeHighlightSettings>"
+                + "<useIrisColor>true</useIrisColor><irisOffset hue=\"NaN\" saturation=\"200\" value=\"-200\"/>"
+                + "</EyeHighlightSettings></highlights></eye></MToonMaid>");
+            Assert.Equal(-180f, s.eye.shadowOffset.hue);
+            Assert.Equal(-100f, s.eye.shadowOffset.saturation);
+            Assert.Equal(0f, s.eye.shadowOffset.saturationScale);
+            Assert.Equal(1f, s.eye.reflectionOffset.saturationScale);
+            Assert.Equal(-100f, s.eye.shadowOffset.value);
+            Assert.Equal(180f, s.eye.reflectionOffset.hue);
+            Assert.Equal(100f, s.eye.reflectionOffset.saturation);
+            Assert.Equal(100f, s.eye.reflectionOffset.value);
+            Assert.False(s.eye.highlights[0].useIrisColor);
+            var offset = s.eye.highlights[1].irisOffset;
+            Assert.Equal(0f, offset.hue);
+            Assert.Equal(100f, offset.saturation);
+            Assert.Equal(1f, offset.saturationScale);
+            Assert.Equal(-100f, offset.value);
+        }
+
+        [Fact]
+        public void 瞳色連動の指定がなければ元の影と反射の色を使う()
+        {
+            var s = LoadXml("<MToonMaid version=\"1\"><eye><irisLuster>0.76</irisLuster></eye></MToonMaid>");
+
+            Assert.Equal(0.76f, s.eye.irisLuster);
+            Assert.Equal(0f, s.eye.irisShadowTint);
+            Assert.Equal(0f, s.eye.irisReflectionTint);
+        }
+
+        [Fact]
+        public void 瞳色連動は影と反射を別々に範囲内に収める()
+        {
+            var s = LoadXml("<MToonMaid version=\"1\"><eye><irisShadowTint>2</irisShadowTint><irisReflectionTint>-1</irisReflectionTint></eye></MToonMaid>");
+
+            Assert.Equal(1f, s.eye.irisShadowTint);
+            Assert.Equal(0f, s.eye.irisReflectionTint);
+        }
+
+        [Fact]
+        public void 角の強さを範囲内に収めて旧設定の形は初回だけ引き継ぐ()
+        {
+            var s = LoadXml("<MToonMaid version=\"1\"><eye><irisLuster>0.76</irisLuster><highlights>"
+                + "<EyeHighlightSettings><squareness>-1</squareness></EyeHighlightSettings>"
+                + "<EyeHighlightSettings><squareness>2</squareness></EyeHighlightSettings>"
+                + "<EyeHighlightSettings />"
+                + "</highlights></eye></MToonMaid>");
+
+            Assert.Equal(0f, s.eye.highlights[0].squareness);
+            Assert.Equal(1f, s.eye.highlights[1].squareness);
+            Assert.Equal(0.76f, s.eye.highlights[2].squareness);
+            s.eye.irisLuster = 0.2f;
+            s.eye.FillMissing();
+            Assert.Equal(0.76f, s.eye.highlights[2].squareness);
+        }
+
+        [Fact]
         public void 空のhighlightsは0個のまま()
         {
             var s = LoadXml("<?xml version=\"1.0\"?><MToonMaid version=\"1\"><eye><highlights /></eye></MToonMaid>");
