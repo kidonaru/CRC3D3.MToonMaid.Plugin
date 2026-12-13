@@ -47,6 +47,26 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Fact]
+        public void セル画の赤みは旧設定で従来色を保ちアニメでは共通値と部位別の値を使える()
+        {
+            var store = new PresetStore<MaidPreset>(Path.Combine(AssetsDir, "Presets"), "プリセット", Assert.Fail);
+            store.Refresh();
+            var settings = new MaidSettings();
+            settings.ApplyPreset(store.Load("デフォルト"));
+            Assert.Equal(1f, settings.Resolve(PartGroup.Face).celRedness);
+
+            settings.ApplyPreset(store.Load("2Dアニメ"));
+            foreach (PartGroup group in Enum.GetValues(typeof(PartGroup)))
+                Assert.Equal(0.5f, settings.Resolve(group).celRedness);
+
+            settings.common.celRedness = 0.25f;
+            settings.SetOverride(PartGroup.Hair, GroupSettingKeys.CelRedness, true);
+            settings.hair.celRedness = 1f;
+            Assert.Equal(0.25f, settings.Resolve(PartGroup.Skin).celRedness);
+            Assert.Equal(1f, settings.Resolve(PartGroup.Hair).celRedness);
+        }
+
+        [Fact]
         public void アニメの輪郭は顔より前髪が細く旧プリセットで線の強弱が解除される()
         {
             var store = new PresetStore<MaidPreset>(Path.Combine(AssetsDir, "Presets"), "プリセット", Assert.Fail);

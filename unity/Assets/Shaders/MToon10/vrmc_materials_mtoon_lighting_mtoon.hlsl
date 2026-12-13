@@ -435,6 +435,28 @@ inline half CrcCel_InFrontOfPart(float2 here, float2 other, half earWeight)
     return other.x == 1 ? earWeight : 1.0h;
 }
 
+// パーツ番号や深度を混ぜず、境界の判定結果を二次Bスプラインで補間する。
+inline half CrcCel_HairCoverage(float2 at, float2 size, float2 part, half earWeight, bool outer)
+{
+    const float2 f = frac(at);
+    const float2 lo = 0.5 * (1 - f) * (1 - f);
+    const float2 hi = 0.5 * f * f;
+    const float2 weights[3] = { lo, 1 - lo - hi, hi };
+    half coverage = 0;
+    [unroll]
+    for (int y = 0; y < 3; ++y)
+    {
+        [unroll]
+        for (int x = 0; x < 3; ++x)
+        {
+            const float2 other = CrcCel_PartAt(at + float2(x - 1, y - 1), size);
+            const half hit = outer ? (other.x == 0) : CrcCel_InFrontOfPart(part, other, earWeight);
+            coverage += hit * weights[x].x * weights[y].y;
+        }
+    }
+    return coverage;
+}
+
 inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
 {
     const float radius = _FaceHalfCenter.w;
@@ -467,9 +489,7 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
     const float2 sampleAt = pixel + dir * width;
     const float2 beyond = dir * min(px * 0.06, 36.0);
     const float farPart = CrcCel_PartAt(sampleAt + beyond, size).x;
-    const half edge = 0.5h * ((CrcCel_PartAt(sampleAt - dir * 0.45, size).x == 0)
-                            + (CrcCel_PartAt(sampleAt + dir * 0.45, size).x == 0))
-                    * (farPart == 0);
+    const half edge = CrcCel_HairCoverage(sampleAt, size, part, 0, true) * (farPart == 0);
 
     // パーツの内側では縦に流れる境界を選び、毛先へ向けて細くする。
     const float t = (height - 0.33) / 0.61;
@@ -479,13 +499,11 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
     const float innerWidth = max(upperWidth, lowerWidth);
     const float2 side = float2(sign(outward.x), -0.18);
     const float2 innerAt = pixel + side * innerWidth;
-    const float2 nearPart = CrcCel_PartAt(innerAt - side * 0.45, size);
-    const float2 nextPart = CrcCel_PartAt(innerAt + side * 0.45, size);
     const float across = CrcCel_PartAt(innerAt + side * min(px * 0.035, 21.0), size).x;
     // 耳がのぞく区間でも横髪の外縁の光をつなぐ。
     const float2 earOffset = float2(dot(offset, _FaceHalfForward.xyz), height + 0.30);
     const half earWeight = sideLock * (1 - smoothstep(0.32, 0.48, length(earOffset)));
-    const half inner = 0.39h * (CrcCel_InFrontOfPart(part, nearPart, earWeight) + CrcCel_InFrontOfPart(part, nextPart, earWeight))
+    const half inner = 0.78h * CrcCel_HairCoverage(innerAt, size, part, earWeight, false)
                      * (across != part.x) * saturate(innerWidth);
     const half3 color = lerp(half3(0.75h, 0.96h, 1.15h), 1.0h, key);
     return max(edge * saturate(width), inner) * color * saturate(_HiRate * _HiRateScale * lerp(1.95, 2.9, key));

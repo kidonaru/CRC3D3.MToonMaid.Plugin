@@ -9,6 +9,7 @@
     <additionalLightShade>0.4</additionalLightShade>
     <rimColorOverride>true</rimColorOverride>
     <celTone>0.74</celTone>
+    <celRedness>0.5</celRedness>
     <outlineUseGameWidth>false</outlineUseGameWidth>
     <outlineWidth>0.00083</outlineWidth>
     <outlineAccent>0.72</outlineAccent>

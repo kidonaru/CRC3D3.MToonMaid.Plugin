@@ -18,6 +18,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public float additionalLightShade = 1f;
         public float hairFlatness;
         public float celTone;
+        public float celRedness = 1f;
         public float hairShadow = 1.5f;
         public HairShadowMode hairShadowMode = HairShadowMode.Fixed;
         public float hairShadowOffsetX = 0.004f;
@@ -109,6 +110,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 case GroupSettingKeys.AdditionalLightShade: additionalLightShade = from.additionalLightShade; break;
                 case GroupSettingKeys.HairFlatness: hairFlatness = from.hairFlatness; break;
                 case GroupSettingKeys.CelTone: celTone = from.celTone; break;
+                case GroupSettingKeys.CelRedness: celRedness = from.celRedness; break;
                 case GroupSettingKeys.HairShadow: hairShadow = from.hairShadow; break;
                 case GroupSettingKeys.HairShadowMode: hairShadowMode = from.hairShadowMode; break;
                 case GroupSettingKeys.HairShadowOffsetX: hairShadowOffsetX = from.hairShadowOffsetX; break;

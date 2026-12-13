@@ -464,8 +464,10 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     col.rgb = CrcFace_Composite(col.rgb, litColor.a, input.positionWS, input.pos, input.viewDirWS);
     col.rgb = CrcGame_ApplyCustomShadow(col.rgb, input.positionWS, _ShadeStrength);
     col.rgb = CrcGame_ApplyHairFaceShadow(col.rgb, hairCoverage, faceFrontWeight, faceHalfLit);
-    const half3 cel = saturate(col.rgb) * half3(0.84h, 0.81h, 0.80h) + half3(0.077h, 0.08h, 0.12h);
-    col.rgb = lerp(col.rgb, cel, _CelTone);
+    const half3 baseTone = saturate(col.rgb);
+    const half3 neutral = baseTone * 0.85h + 0.077h;
+    const half3 warm = baseTone * half3(0.84h, 0.81h, 0.80h) + half3(0.077h, 0.08h, 0.12h);
+    col.rgb = lerp(col.rgb, lerp(neutral, warm, _CelRedness), _CelTone);
     UNITY_BRANCH
     if (_CelCloth > 0 && _OutlineAccent > 0 && _OutlineWidthMode == 0)
         col.rgb = lerp(col.rgb, _OutlineColor.rgb, CrcCel_ClothEdge(mtoonInput));

@@ -49,6 +49,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string CelSideHair = "_CelSideHair";
         public const string HiRateScale = "_HiRateScale";
         public const string CelTone = "_CelTone";
+        public const string CelRedness = "_CelRedness";
         public const string CelFaceDetails = "_CelFaceDetails";
         public const string CelCloth = "_CelCloth";
         public const string CelHeadFrill = "_CelHeadFrill";

@@ -61,6 +61,7 @@ half _CelHairLineScale;
 half _CelBackHair;
 half _CelSideHair;
 half _CelTone;
+half _CelRedness;
 half _CelFaceDetails;
 half _CelCloth;
 half _CelHeadFrill;

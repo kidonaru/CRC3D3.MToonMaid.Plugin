@@ -63,6 +63,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             g.additionalLightShade = 0.9f;
             g.hairFlatness = 0.8f;
             g.celTone = 0.7f;
+            g.celRedness = 0.4f;
             g.hairShadow = 0.6f;
             g.hairShadowMode = HairShadowMode.Light;
             g.hairShadowOffsetX = -0.02f;
@@ -575,7 +576,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             Assert.DoesNotContain("hairShadowYaw", GroupSettingKeys.All);
             Assert.Contains(GroupSettingKeys.HairShadowResolution, GroupSettingKeys.All);
             Assert.Contains(GroupSettingKeys.HairShadowSoftness, GroupSettingKeys.All);
-            Assert.Equal(36, GroupSettingKeys.All.Length);
+            Assert.Equal(37, GroupSettingKeys.All.Length);
             var def = GroupSettings.CreateDefault();
             Assert.Equal(1.5f, def.hairShadow);
             Assert.Equal(HairShadowMode.Fixed, def.hairShadowMode);

@@ -15,6 +15,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string AdditionalLightShade = "additionalLightShade";
         public const string HairFlatness = "hairFlatness";
         public const string CelTone = "celTone";
+        public const string CelRedness = "celRedness";
         public const string HairShadow = "hairShadow";
         public const string HairShadowMode = "hairShadowMode";
         public const string HairShadowOffsetX = "hairShadowOffsetX";
@@ -46,7 +47,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public static readonly string[] All =
         {
             ShadeColor, ShadeStrength, GameShadowRate, ShadingShift, ShadingToony, GiEqualization, AdditionalLightShade,
-            CelTone, HairFlatness, HairShadow, HairShadowMode, HairShadowOffsetX, HairShadowOffsetY, HairShadowResolution, HairShadowSoftness,
+            CelTone, CelRedness, HairFlatness, HairShadow, HairShadowMode, HairShadowOffsetX, HairShadowOffsetY, HairShadowResolution, HairShadowSoftness,
             RimColor, RimFresnelPowerScale, RimLiftOffset, RimLightingMix,
             OutlineEnabled, OutlineUseGameWidth, OutlineGameWidthScale, OutlineWidth, OutlineNearDistance, OutlineAccent, OutlineLightingMix, OutlineColor,
             ReceiveShadows, CastShadows,

@@ -78,6 +78,8 @@ namespace CRC3D3.MToonMaid.Plugin
                 m.SetFloat(MToonProps.HiRateScale, flatHair && settings.hairFlatness > 0f && celTone > 0f ? 1.33f : 1f);
             }
             m.SetFloat(MToonProps.CelTone, celTone);
+            var redness = Mathf.Clamp01(settings.celRedness);
+            m.SetFloat(MToonProps.CelRedness, redness);
             m.SetFloat(MToonProps.CelFaceDetails, backup.group == PartGroup.Face && m.name == "crc2_face001_skin" ? celTone : 0f);
             m.SetFloat(MToonProps.FaceHalfShadow, FaceHalfShadowParams.Enabled(settings.faceHalfShadow, backup.group) ? 1f : 0f);
             m.SetFloat(MToonProps.FaceHalfAngle, FaceHalfShadowParams.HalfAngle(settings.faceHalfAngle));
@@ -96,7 +98,13 @@ namespace CRC3D3.MToonMaid.Plugin
                 ? 0f
                 : ShadowRateParams.ClampShadeStrength(settings.shadeStrength);
             properties.Write(material, MToonProps.ShadeStrength, shadeStrength * (1f - 0.22f * cloth - 0.213f * skin));
-            properties.Write(material, MToonProps.ShadeColor, ToColor(settings.shadeColor));
+            var shadeColor = ToColor(settings.shadeColor);
+            var neutral = celTone * (1f - redness);
+            var costume = backup.group == PartGroup.Costume;
+            shadeColor.g += Mathf.Max(0f, shadeColor.r - shadeColor.g) * neutral * (costume ? 1f : 0.55f);
+            if (costume)
+                shadeColor.b += Mathf.Max(0f, shadeColor.r - shadeColor.b) * neutral;
+            properties.Write(material, MToonProps.ShadeColor, shadeColor);
             properties.Write(material, MToonProps.ToonRampLitColor, Color.white);
             properties.Write(material, MToonProps.UseShadowRateToon, GameShadingRule.UseShadowRateToonValue(settings.useGameShadowRate));
             properties.Write(material, MToonProps.UseToonRamp, 0f);

@@ -392,8 +392,11 @@ namespace CRC3D3.MToonMaid.Plugin
 
             DrawSection(view, "陰影");
             Slider(view, GroupSettingKeys.CelTone, "セル画調",
-                "明暗の差を抑えて影に青みを足す\n髪のベタ塗りと併用すると毛束の線と光沢を残す",
+                "明暗の差を抑える\n髪のベタ塗りと併用すると毛束の線と光沢を残す",
                 shown.celTone, 0f, 1f, def.celTone, (s, v) => s.celTone = v);
+            Slider(view, GroupSettingKeys.CelRedness, "セル画の赤み",
+                "セル画調の色味と影の赤みを調整する\n0 で元の配色に近づけ、1 で従来の色味に戻す\n頬や肘などの赤みは残る",
+                shown.celRedness, 0f, 1f, def.celRedness, (s, v) => s.celRedness = v);
             ColorRow(view, GroupSettingKeys.ShadeColor, true, prefix + "影色", "影色",
                 "影側に掛ける色", shown.shadeColor, def.shadeColor, true, s => s.shadeColor);
             Slider(view, GroupSettingKeys.ShadeStrength, "陰影の濃さ",
