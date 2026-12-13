@@ -219,6 +219,10 @@ half3 CrcCel_Cloth(half3 source, float2 uv, out half foldShadow, inout half shad
     const half right = dot(MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + offset).rgb, inkLuma);
     const half valley = smoothstep(0.014h, 0.078h, min(left, right) - y);
     #if defined(_ALPHABLEND_ON)
+    // 透ける濃色の生地は、描き込まれた明暗を二色に分けると縦縞になる。
+    const half sheer = dark * (1 - smoothstep(0.80h, 0.98h, samples.a));
+    flat = lerp(flat, filtered + (0.32h - y), sheer);
+    shadingShift -= 0.40h * sheer * _CelCloth;
     // 靴下は脚に沿う縦帯を影にせず、膝の局所的な折れだけを残す。
     const half sock = smoothstep(0.56h, 0.68h, y) * (1 - smoothstep(0.12h, 0.22h, chroma));
     flat = lerp(flat, filtered + (0.96h - y), valley * sock);
@@ -360,10 +364,10 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
         {
             flat = CrcCel_Cloth(litColor.rgb, uv, mtoonInput.clothFoldShadow, mtoonInput.shadingShift);
             #if defined(_ALPHABLEND_ON)
-            // 靴下のUは履き口からつま先へ進む。膝下と足首で影を細くする。
+            // 白い靴下のUは履き口からつま先へ進む。膝下と足首で影を細くする。
             const half shin = smoothstep(0.26h, 0.44h, uv.x) * (1 - smoothstep(0.44h, 0.61h, uv.x));
             const half ankle = smoothstep(0.50h, 0.72h, uv.x) * (1 - smoothstep(0.72h, 0.81h, uv.x));
-            mtoonInput.shadingShift += _CelCloth * (0.29h * shin + 0.43h * ankle);
+            mtoonInput.shadingShift += _CelCloth * smoothstep(0.46h, 0.56h, flat.g) * (0.29h * shin + 0.43h * ankle);
             // 膝の折れは、すねの陰から光の当たる側へ短く伸ばす。
             const half kneeLight = dot(normalWS, unityLighting.directLightDirection) + mtoonInput.shadingShift;
             const half taper = 0.72h - 0.78h * smoothstep(0.196h, 0.261h, uv.x);
