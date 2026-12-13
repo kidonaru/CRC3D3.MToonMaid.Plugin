@@ -162,7 +162,7 @@ half CrcCel_ClothEdge(const MToonInput input)
     return stroke * detail * saturate(1.85h * _CelCloth * _OutlineAccent) * (0.81h + 0.18h * pressure);
 }
 
-half3 CrcCel_Cloth(half3 source, float2 uv, out half foldShadow)
+half3 CrcCel_Cloth(half3 source, float2 uv, out half foldShadow, inout half shadingShift)
 {
     const half3 luma = half3(0.299h, 0.587h, 0.114h);
     // 縮小用のミップマップがない布でも、細い縞や縫い目を画素の周囲から拾う。
@@ -225,6 +225,12 @@ half3 CrcCel_Cloth(half3 source, float2 uv, out half foldShadow)
     foldShadow *= valley;
     const half crease = 0;
     #else
+    if (_CelHeadFrill <= 0)
+    {
+        const half paleFold = 0.54h * smoothstep(0.018h, 0.076h, cool);
+        foldShadow = max(foldShadow, white * _CelCloth * paleFold);
+        shadingShift += white * _CelCloth * 0.215h;
+    }
     const half crease = white * valley;
     #endif
     const half ink = max(seam, 0.16h * crease) * _OutlineAccent * samples.a;
@@ -345,7 +351,7 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
             flat = CrcCel_Skin(litColor.rgb, mtoonInput, unityLighting.directLightDirection);
         else
         {
-            flat = CrcCel_Cloth(litColor.rgb, uv, mtoonInput.clothFoldShadow);
+            flat = CrcCel_Cloth(litColor.rgb, uv, mtoonInput.clothFoldShadow, mtoonInput.shadingShift);
             #if defined(_ALPHABLEND_ON)
             // 靴下のUは履き口からつま先へ進む。膝下と足首で影を細くする。
             const half shin = smoothstep(0.26h, 0.44h, uv.x) * (1 - smoothstep(0.44h, 0.61h, uv.x));
