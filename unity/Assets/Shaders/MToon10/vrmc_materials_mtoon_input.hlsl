@@ -58,6 +58,8 @@ half _ShadowRateShift;
 half _ShadeStrength;
 half _HairFlatness;
 half _CelHairLineScale;
+half _CelBackHair;
+half _CelSideHair;
 half _CelTone;
 half _CelFaceDetails;
 half _CelCloth;
@@ -158,6 +160,14 @@ half _UseOutlineNormalUV;
 CBUFFER_END
 
 static const float CrcCel_ClothId = 255.0;
+
+inline float CrcCel_BackHairFade(float3 positionWS)
+{
+    const float3 p = (positionWS - _FaceHalfCenter.xyz) / max(_FaceHalfCenter.w, 0.001);
+    const float side = dot(p, cross(_FaceHalfUp.xyz, _FaceHalfForward.xyz));
+    const float height = dot(p, _FaceHalfUp.xyz) + 0.26 * sin(11.0 * side) + 0.14;
+    return _CelBackHair * (1 - smoothstep(0.14, 0.73, abs(height)));
+}
 
 
 

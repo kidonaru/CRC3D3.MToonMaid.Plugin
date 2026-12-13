@@ -27,12 +27,12 @@ namespace CRC3D3.MToonMaid.Plugin
         {
             if (slotCategory == "hairF")
             {
-                return 0.7f;
+                return 0.64f;
             }
             if (slotCategory == "hairR" || slotCategory == "hairS" || slotCategory == "hairS_2"
                 || slotCategory == "hairT" || slotCategory == "hairT_2")
             {
-                return 0.52f;
+                return 0.40f;
             }
             return 1f;
         }

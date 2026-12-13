@@ -50,8 +50,10 @@
     </overrides>
   </face>
   <hair>
-    <celTone>0.74</celTone>
-    <hairFlatness>0.98</hairFlatness>
+    <celTone>0.96</celTone>
+    <hairFlatness>1</hairFlatness>
+    <shadeStrength>0.57</shadeStrength>
+    <shadingShift>0.39</shadingShift>
     <shadeColor r="0.89" g="0.74" b="0.76" />
     <rimColorOverride>true</rimColorOverride>
     <rimColor r="0.7" g="0.53" b="0.49" />
@@ -59,8 +61,10 @@
     <rimLiftOffset>0.059</rimLiftOffset>
     <rimLightingMix>0.12</rimLightingMix>
     <outlineWidth>0.0012</outlineWidth>
-    <outlineAccent>0.78</outlineAccent>
+    <outlineAccent>0.96</outlineAccent>
     <overrides>
+      <string>shadeStrength</string>
+      <string>shadingShift</string>
       <string>outlineAccent</string>
       <string>celTone</string>
       <string>hairFlatness</string>

@@ -229,7 +229,7 @@ half3 CrcCel_Cloth(half3 source, float2 uv, out half foldShadow)
     return lerp(flat, _OutlineColor.rgb, ink * 0.95h);
 }
 
-half3 CrcCel_Hair(half3 flat, half3 source, float2 uv)
+half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, float3 positionWS)
 {
     // 毛束の両縁を画素幅で積分し、細い線にも中間の濃さを残す。
     const float pixelWidth = length(float2(ddx(uv.x), ddy(uv.x)));
@@ -255,7 +255,7 @@ half3 CrcCel_Hair(half3 flat, half3 source, float2 uv)
     const half stroke = max(1.13h * boundary, detail) * (1 - smoothstep(0.0026, 0.006, pixelWidth));
     const half shine = smoothstep(0.26h, 0.31h, contrast);
     const half3 hair = lerp(flat, 1, 0.22h * shine);
-    return lerp(hair, _OutlineColor.rgb, saturate(stroke));
+    return lerp(hair, _OutlineColor.rgb, saturate(stroke) * (1 - CrcCel_BackHairFade(positionWS)));
 }
 
 half3 CrcCel_FaceDetails(half3 skin, float2 uv, half3 viewDir)
@@ -388,7 +388,7 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
         UNITY_BRANCH
         if (_CelTone > 0)
         {
-            flat = lerp(flat, CrcCel_Hair(flat, litColor.rgb, uv), _CelTone);
+            flat = lerp(flat, CrcCel_Hair(flat, litColor.rgb, uv, input.positionWS), _CelTone);
         }
         mtoonInput.baseColor = lerp(litColor.rgb, flat, _HairFlatness);
         mtoonInput.litColor = mtoonInput.baseColor * _ToonRampLitColor.rgb;

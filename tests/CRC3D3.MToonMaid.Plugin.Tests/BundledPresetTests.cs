@@ -28,7 +28,12 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             store.Refresh();
             var settings = new MaidSettings();
             settings.ApplyPreset(store.Load("2Dアニメ"));
-            Assert.True(settings.Resolve(PartGroup.Hair).hairFlatness > 0f);
+            var hair = settings.Resolve(PartGroup.Hair);
+            Assert.Equal(1f, hair.hairFlatness);
+            Assert.Equal(0.96f, hair.celTone);
+            Assert.Equal(0.96f, hair.outlineAccent);
+            Assert.Equal(0.57f, hair.shadeStrength);
+            Assert.Equal(0.39f, hair.shadingShift);
             Assert.True(settings.Resolve(PartGroup.Face).celTone > 0f);
             Assert.False(settings.Resolve(PartGroup.Face).outlineUseGameWidth);
             Assert.False(settings.Resolve(PartGroup.Hair).useGameShadowRate);

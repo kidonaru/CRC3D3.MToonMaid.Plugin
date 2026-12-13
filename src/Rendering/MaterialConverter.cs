@@ -70,7 +70,13 @@ namespace CRC3D3.MToonMaid.Plugin
             m.SetFloat(MToonProps.CelHeadFrill, backup.slotCategory == "accHead" ? cloth : 0f);
             m.SetFloat(MToonProps.CelSkin, skin);
             if (backup.group == PartGroup.Hair)
+            {
                 m.SetFloat(MToonProps.CelHairLineScale, PartGroupRules.HairLineScale(backup.slotCategory));
+                m.SetFloat(MToonProps.CelBackHair, backup.slotCategory == "hairR" ? 1f : 0f);
+                var sideHair = backup.slotCategory == "hairF" || backup.slotCategory == "hairS" || backup.slotCategory == "hairS_2";
+                m.SetFloat(MToonProps.CelSideHair, sideHair ? 1f : 0f);
+                m.SetFloat(MToonProps.HiRateScale, flatHair && settings.hairFlatness > 0f && celTone > 0f ? 1.33f : 1f);
+            }
             m.SetFloat(MToonProps.CelTone, celTone);
             m.SetFloat(MToonProps.CelFaceDetails, backup.group == PartGroup.Face && m.name == "crc2_face001_skin" ? celTone : 0f);
             m.SetFloat(MToonProps.FaceHalfShadow, FaceHalfShadowParams.Enabled(settings.faceHalfShadow, backup.group) ? 1f : 0f);

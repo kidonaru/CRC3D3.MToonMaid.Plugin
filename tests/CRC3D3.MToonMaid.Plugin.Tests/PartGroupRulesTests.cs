@@ -23,12 +23,12 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Theory]
-        [InlineData("hairF", 0.7f)]
-        [InlineData("hairS", 0.52f)]
-        [InlineData("hairS_2", 0.52f)]
-        [InlineData("hairT", 0.52f)]
-        [InlineData("hairT_2", 0.52f)]
-        [InlineData("hairR", 0.52f)]
+        [InlineData("hairF", 0.64f)]
+        [InlineData("hairS", 0.40f)]
+        [InlineData("hairS_2", 0.40f)]
+        [InlineData("hairT", 0.40f)]
+        [InlineData("hairT_2", 0.40f)]
+        [InlineData("hairR", 0.40f)]
         [InlineData("hairAho", 1f)]
         [InlineData("head", 1f)]
         [InlineData(null, 1f)]

@@ -42,7 +42,15 @@ Varyings MToonVertex(const Attributes v)
             output.outlineLight = saturate(-pressure);
             const float taper = 0.85 * smoothstep(-0.14, 0.90, pressure) - 0.57;
             const float weight = 1 + _OutlineAccent * lerp(0.45 * pressure, taper, ink);
-            const float hairScale = lerp(1, _CelHairLineScale, _HairFlatness * _CelTone);
+            float hairScale = lerp(1, _CelHairLineScale, _HairFlatness * _CelTone);
+            if (_CelBackHair * _HairFlatness * _CelTone > 0)
+            {
+                // 外向きの輪郭を残し、重なった後ろ髪の内側だけ線を抜く。
+                const float3 offset = surface.positionWS.xyz - _FaceHalfCenter.xyz;
+                const float2 radial = mul((float3x3)GetWorldToViewMatrix(), offset).xy;
+                const float outer = smoothstep(0.45, 0.95, dot(radial, direction) / max(_FaceHalfCenter.w, 0.001));
+                hairScale *= 1 - _HairFlatness * _CelTone * (1 - outer) * CrcCel_BackHairFade(surface.positionWS.xyz);
+            }
             const float width = MToon_GetOutlineVertex_OutlineWidth(output.uv)
                 * MToon_GetOutlineVertex_CappedDepth(surface.positionCS.w) * weight * hairScale;
             const float2 shift = mul((float3x3)GetViewToHClipMatrix(), float3(direction, 0)).xy * width;

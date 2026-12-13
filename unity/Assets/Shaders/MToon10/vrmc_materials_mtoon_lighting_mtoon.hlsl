@@ -428,9 +428,11 @@ inline float2 CrcCel_PartAt(float2 pixel, float2 size)
     return float2(part, depth);
 }
 
-inline half CrcCel_InFrontOfPart(float2 here, float2 other)
+inline half CrcCel_InFrontOfPart(float2 here, float2 other, half earWeight)
 {
-    return other.x >= 2 && other.x != CrcCel_ClothId && here.x != other.x && here.y < other.y ? 1.0h : 0.0h;
+    if (other.x == 0 || other.x == CrcCel_ClothId || here.x == other.x || here.y >= other.y)
+        return 0;
+    return other.x == 1 ? earWeight : 1.0h;
 }
 
 inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
@@ -446,17 +448,22 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
     const float2 outward = radial * rsqrt(max(dot(radial, radial), 0.01));
     const float2 light = mul((float3x3)GetWorldToViewMatrix(), lightWS).xy;
     const float key = smoothstep(-0.45, 0.55, dot(outward, light));
-    const float y = (dot(offset, _FaceHalfUp.xyz) - 0.41) / 0.78;
+    const float height = dot(offset, _FaceHalfUp.xyz);
+    const float y = (height - 0.41) / 0.78;
     const float taper = saturate(1.0 - y * y);
     const float depth = -TransformWorldToView(input.positionWS).z;
     const float px = radius * abs(UNITY_MATRIX_P._m11) * size.y * 0.5 / max(depth, 0.01);
-    const float width = min(24.0, px * 0.040 * lerp(0.70, 1.0, key) * taper);
+    // 下側は左右の外周に沿わせ、毛先へ向けて細くする。
+    const float lower = smoothstep(-1.58, -0.44, height) * smoothstep(0.17, 0.68, abs(outward.x));
+    const float reach = max(taper, 0.82 * lower * saturate(1 - height));
+    const float baseWidth = px * 0.040 * lerp(0.70, 1.0, key);
+    const float width = min(24.0, baseWidth * reach);
     const float2 pixel = input.pixel * (size / _ScaledScreenParams.xy);
     const float2 part = CrcCel_PartAt(pixel, size);
     if (width < 0.25 || part.x < 3)
         return 0;
 
-    const float2 dir = outward * float2(1, -1);
+    const float2 dir = outward * float2(1, -smoothstep(-1.2, 0.0, height));
     const float2 sampleAt = pixel + dir * width;
     const float2 beyond = dir * min(px * 0.06, 36.0);
     const float farPart = CrcCel_PartAt(sampleAt + beyond, size).x;
@@ -465,14 +472,20 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
                     * (farPart == 0);
 
     // パーツの内側では縦に流れる境界を選び、毛先へ向けて細くする。
-    const float t = (dot(offset, _FaceHalfUp.xyz) - 0.33) / 0.61;
-    const float innerWidth = width * 0.75 * saturate(1.0 - t * t) * smoothstep(0.15, 0.65, abs(outward.x));
+    const float t = (height - 0.33) / 0.61;
+    const float upperWidth = min(24.0, baseWidth * taper) * 0.75 * saturate(1.0 - t * t) * smoothstep(0.15, 0.65, abs(outward.x));
+    const float sideLock = _CelSideHair * smoothstep(0.42, 0.78, abs(dot(offset, cross(_FaceHalfUp.xyz, _FaceHalfForward.xyz))));
+    const float lowerWidth = width * 0.78 * sideLock * smoothstep(0.18, 0.55, abs(radial.x)) * (1 - smoothstep(-0.24, 0.20, height));
+    const float innerWidth = max(upperWidth, lowerWidth);
     const float2 side = float2(sign(outward.x), -0.18);
     const float2 innerAt = pixel + side * innerWidth;
     const float2 nearPart = CrcCel_PartAt(innerAt - side * 0.45, size);
     const float2 nextPart = CrcCel_PartAt(innerAt + side * 0.45, size);
     const float across = CrcCel_PartAt(innerAt + side * min(px * 0.035, 21.0), size).x;
-    const half inner = 0.39h * (CrcCel_InFrontOfPart(part, nearPart) + CrcCel_InFrontOfPart(part, nextPart))
+    // 耳がのぞく区間でも横髪の外縁の光をつなぐ。
+    const float2 earOffset = float2(dot(offset, _FaceHalfForward.xyz), height + 0.30);
+    const half earWeight = sideLock * (1 - smoothstep(0.32, 0.48, length(earOffset)));
+    const half inner = 0.39h * (CrcCel_InFrontOfPart(part, nearPart, earWeight) + CrcCel_InFrontOfPart(part, nextPart, earWeight))
                      * (across != part.x) * saturate(innerWidth);
     const half3 color = lerp(half3(0.75h, 0.96h, 1.15h), 1.0h, key);
     return max(edge * saturate(width), inner) * color * saturate(_HiRate * _HiRateScale * lerp(1.95, 2.9, key));
