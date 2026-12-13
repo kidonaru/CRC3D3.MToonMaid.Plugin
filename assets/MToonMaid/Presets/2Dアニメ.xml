@@ -55,10 +55,10 @@
     <shadeColor r="0.89" g="0.74" b="0.76" />
     <rimColorOverride>true</rimColorOverride>
     <rimColor r="0.7" g="0.53" b="0.49" />
-    <rimFresnelPowerScale>0.27</rimFresnelPowerScale>
-    <rimLiftOffset>0.035</rimLiftOffset>
+    <rimFresnelPowerScale>0.214</rimFresnelPowerScale>
+    <rimLiftOffset>0.059</rimLiftOffset>
     <rimLightingMix>0.12</rimLightingMix>
-    <outlineWidth>0.00108</outlineWidth>
+    <outlineWidth>0.0012</outlineWidth>
     <outlineAccent>0.78</outlineAccent>
     <overrides>
       <string>outlineAccent</string>

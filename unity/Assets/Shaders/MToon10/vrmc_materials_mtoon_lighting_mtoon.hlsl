@@ -11,6 +11,7 @@
 struct MToonInput
 {
     float2 uv;
+    float2 pixel;
     float3 positionWS;
     half3 normalWS;
     half3 viewDirWS;
@@ -24,9 +25,44 @@ struct MToonInput
 
     // ライトごとに読むのは採らない。追加ライトのループの中で勾配つきのサンプルになり、d3d11 で展開できずコンパイルが失敗する。ループの前に 1 回だけ読んで渡す
     half shadingShift;
+    half clothFoldShadow;
     half3 shadowTexColor;
     half4 hiTexColor;
 };
+
+inline half4 CrcCel_HairBrush(float2 uv, float2 uvDx, float2 uvDy)
+{
+    // 光沢マップを毛束ごとに拾い、縦に抜ける筆跡の位置を髪に固定する。
+    const float columns = 62.0;
+    const float column = floor(uv.x * columns);
+    const float variation = sin(column * 13.731 + 0.8);
+    const float weight = 0.5 + 0.5 * cos(column * 27.45 + 0.3);
+    const float center = (column + 0.45 + 0.14 * variation) / columns;
+    const float x = uv.x - center;
+    const float y = uv.y + variation * 0.012;
+    const float row = floor(y * 100.0 + 0.5);
+    const float width = lerp(0.00046, 0.002668, weight * weight);
+    const float lengthY = 0.00705 + 0.00376 * weight;
+    const float aa = clamp(length(float2(uvDx.x, uvDy.x)), 0.00025, 0.004);
+    half4 mark = 0;
+    [unroll]
+    for (int i = -1; i <= 1; ++i)
+    {
+        const float v = (row + i) * 0.01;
+        const half4 guide = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, float2(center, v), uvDx, uvDy);
+        const float t = (y - v) / lengthY;
+        const float broad = abs(x + 0.0008 * variation * t) - width * (1.0 - t * t);
+        const float s = (t - 0.25) * 1.55;
+        const float fine = abs(x - width - 0.0026) - 0.0011 * (1.0 - s * s);
+        const float stroke = 1.0 - smoothstep(-aa * 0.65, aa * 0.65, min(broad, fine + (1.0 - weight) * 0.003));
+        const half alpha = stroke * smoothstep(0.32h, 0.70h, guide.a);
+        if (alpha > mark.a)
+        {
+            mark = half4(guide.rgb, alpha);
+        }
+    }
+    return mark;
+}
 
 inline void MToon_PrefetchTextures(inout MToonInput input)
 {
@@ -43,6 +79,12 @@ inline void MToon_PrefetchTextures(inout MToonInput input)
     }
     input.shadowTexColor = input.isSclera ? input.scleraColor : MTOON_SAMPLE_TEXTURE2D_GRAD(_ShadowTex, input.uv, uvDx, uvDy).rgb;
     input.hiTexColor = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, input.uv, uvDx, uvDy);
+    UNITY_BRANCH
+    if (_CelTone * _HairFlatness > 0)
+    {
+        input.hiTexColor = lerp(input.hiTexColor, CrcCel_HairBrush(input.uv, uvDx, uvDy),
+            smoothstep(0, 0.7h, _CelTone * _HairFlatness));
+    }
 }
 
 
@@ -309,7 +351,8 @@ inline half3 GetMToonLighting_Highlight(const UnityLighting unityLight, const MT
     // halfSum をそのまま normalize する案は採らない。逆光で和がほぼ 0 になると NaN が生じる
     const float3 halfDir = halfSum * rsqrt(max(dot(halfSum, halfSum), 1e-4));
     const half dotNH = saturate(dot(input.normalWS, halfDir));
-    const half4 hiTex = input.hiTexColor;
+    half4 hiTex = input.hiTexColor;
+    hiTex.a *= 1 - smoothstep(0, 0.7h, _CelTone * _HairFlatness);
     // 移植元どおり _HiPow を指数にそのまま使う案は採らない。ゲームのマテリアルは _HiPow=0 で、指数 0 だとハイライトが髪全体に一様に乗る
     return hiTex.rgb * hiTex.a * rate * pow(dotNH, exp2(_HiPow * 10 + 1));
 }
@@ -371,9 +414,86 @@ inline half3 GetMToonLighting_Rim_Matcap(const MToonInput input)
 
 
 
+TEXTURE2D(_CrcHairSilhouette);
+TEXTURE2D_FLOAT(_CrcHairDepth);
+
+inline float2 CrcCel_PartAt(float2 pixel, float2 size)
+{
+    const int2 coord = (int2)clamp(pixel, 0, size - 1);
+    const float part = round(LOAD_TEXTURE2D(_CrcHairSilhouette, coord).r * 255.0);
+    float depth = LOAD_TEXTURE2D(_CrcHairDepth, coord).r;
+    #if UNITY_REVERSED_Z
+        depth = -depth;
+    #endif
+    return float2(part, depth);
+}
+
+inline half CrcCel_InFrontOfPart(float2 here, float2 other)
+{
+    return other.x >= 2 && other.x != CrcCel_ClothId && here.x != other.x && here.y < other.y ? 1.0h : 0.0h;
+}
+
+inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
+{
+    const float radius = _FaceHalfCenter.w;
+    uint w, h;
+    _CrcHairSilhouette.GetDimensions(w, h);
+    if (radius <= 0 || w < 2 || h < 2)
+        return 0;
+    const float2 size = float2(w, h);
+    const float3 offset = (input.positionWS - _FaceHalfCenter.xyz) / radius;
+    const float2 radial = mul((float3x3)GetWorldToViewMatrix(), offset).xy;
+    const float2 outward = radial * rsqrt(max(dot(radial, radial), 0.01));
+    const float2 light = mul((float3x3)GetWorldToViewMatrix(), lightWS).xy;
+    const float key = smoothstep(-0.45, 0.55, dot(outward, light));
+    const float y = (dot(offset, _FaceHalfUp.xyz) - 0.41) / 0.78;
+    const float taper = saturate(1.0 - y * y);
+    const float depth = -TransformWorldToView(input.positionWS).z;
+    const float px = radius * abs(UNITY_MATRIX_P._m11) * size.y * 0.5 / max(depth, 0.01);
+    const float width = min(24.0, px * 0.040 * lerp(0.70, 1.0, key) * taper);
+    const float2 pixel = input.pixel * (size / _ScaledScreenParams.xy);
+    const float2 part = CrcCel_PartAt(pixel, size);
+    if (width < 0.25 || part.x < 3)
+        return 0;
+
+    const float2 dir = outward * float2(1, -1);
+    const float2 sampleAt = pixel + dir * width;
+    const float2 beyond = dir * min(px * 0.06, 36.0);
+    const float farPart = CrcCel_PartAt(sampleAt + beyond, size).x;
+    const half edge = 0.5h * ((CrcCel_PartAt(sampleAt - dir * 0.45, size).x == 0)
+                            + (CrcCel_PartAt(sampleAt + dir * 0.45, size).x == 0))
+                    * (farPart == 0);
+
+    // パーツの内側では縦に流れる境界を選び、毛先へ向けて細くする。
+    const float t = (dot(offset, _FaceHalfUp.xyz) - 0.33) / 0.61;
+    const float innerWidth = width * 0.75 * saturate(1.0 - t * t) * smoothstep(0.15, 0.65, abs(outward.x));
+    const float2 side = float2(sign(outward.x), -0.18);
+    const float2 innerAt = pixel + side * innerWidth;
+    const float2 nearPart = CrcCel_PartAt(innerAt - side * 0.45, size);
+    const float2 nextPart = CrcCel_PartAt(innerAt + side * 0.45, size);
+    const float across = CrcCel_PartAt(innerAt + side * min(px * 0.035, 21.0), size).x;
+    const half inner = 0.39h * (CrcCel_InFrontOfPart(part, nearPart) + CrcCel_InFrontOfPart(part, nextPart))
+                     * (across != part.x) * saturate(innerWidth);
+    const half3 color = lerp(half3(0.75h, 0.96h, 1.15h), 1.0h, key);
+    return max(edge * saturate(width), inner) * color * saturate(_HiRate * _HiRateScale * lerp(1.95, 2.9, key));
+}
+
 inline half3 GetMToonLighting_Rim(const UnityLighting unityLight, const MToonInput input, const half shade, const half shadow, const half3 rampColor)
 {
-    const half3 parametricRimFactor = pow(saturate(1.0 - dot(input.normalWS, input.viewDirWS) + _RimLift), max(_RimFresnelPower, EPSILON_FP16)) * _RimColor.rgb;
+    const half rim = pow(saturate(1.0 - dot(input.normalWS, input.viewDirWS) + _RimLift), max(_RimFresnelPower, EPSILON_FP16));
+    half3 intensity = rim;
+    UNITY_BRANCH
+    if (_CelTone * _HairFlatness > 0)
+    {
+        const half light = dot(input.normalWS, unityLight.directLightDirection);
+        const half3 glint = input.hiTexColor.rgb * input.hiTexColor.a * saturate(2.85h * _HiRate * _HiRateScale);
+        const half3 key = glint * lerp(0.35h, 1.0h, smoothstep(0.24h, 0.60h, light));
+        const half facing = smoothstep(0.22h, 0.64h, -light);
+        const half3 bounce = facing * half3(0.75h, 0.96h, 1.15h) * 0.55h * glint;
+        const half3 edge = CrcCel_HairEdge(input, unityLight.directLightDirection);
+        intensity = lerp(rim, max(key + bounce, edge), smoothstep(0, 0.74h, _CelTone * _HairFlatness));
+    }
+    const half3 parametricRimFactor = intensity * _RimColor.rgb;
     const half3 matcapFactor = GetMToonLighting_Rim_Matcap(input);
     const half3 directLightingFactor = unityLight.directLightColor * shadow;
 
@@ -407,7 +527,7 @@ half4 GetMToonLighting(const UnityLighting unityLight, const MToonInput input)
     const half shadeStrength = MToon_IsForwardBasePass() ? _ShadeStrength : 1;
 
     // 1 を超える濃さを陰影の割合に直接掛ける案は採らない。影色が濃くならず境界が光側へ広がる
-    const half shade = lerp(1, litShade, min(shadeStrength, 1));
+    const half shade = lerp(1, min(litShade, 1 - input.clothFoldShadow), min(shadeStrength, 1));
     const half shadeDepth = max(shadeStrength, 1);
     const half shadow = GetMToonLighting_Shadow(unityLight, dotNL, shade);
 

@@ -459,7 +459,7 @@ namespace CRC3D3.MToonMaid.Plugin
 
             DrawSection(view, "アウトライン");
             Toggle(view, GroupSettingKeys.OutlineEnabled, "アウトラインを描く",
-                "輪郭線を描く\n元のシェーダーに線があるマテリアルにだけ効く",
+                "輪郭線を描く\nセル画調の服は「線の強弱」を上げると、元の線がない布にも縁を描く",
                 shown.outlineEnabled, (s, v) => s.outlineEnabled = v);
             Toggle(view, GroupSettingKeys.OutlineUseGameWidth, "ゲームの太さ",
                 "ゲームと同じ式で線の太さを決める\nOFF では下の幅と頭打ちの距離を使う",

@@ -33,6 +33,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private EyeConverter _eyeConverter;
         private bool _eyeGazeWarned;
         private int _hairShadowFrame = -1;
+        private HairSilhouetteRenderer _hairSilhouette;
 
         public bool IsShaderAvailable => _converter != null && _converter.MToonShader != null;
         public bool IsHairShadowAvailable => _hairShadowCaster != null;
@@ -81,6 +82,7 @@ namespace CRC3D3.MToonMaid.Plugin
             _toggleKey = ToggleKeyRule.Resolve(_config.Config.toggleWindow, Log.LogWarning);
             GameHotkeyGuard.Install(() => _toggleKey);
             SceneManager.sceneLoaded += OnSceneLoaded;
+            _hairSilhouette = new HairSilhouetteRenderer();
             RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
             Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} {MyPluginInfo.PLUGIN_VERSION} を読み込みました");
         }
@@ -209,6 +211,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private void OnDestroy()
         {
             RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
+            _hairSilhouette?.Dispose();
             SceneManager.sceneLoaded -= OnSceneLoaded;
             RestoreControllers();
             try
@@ -321,14 +324,21 @@ namespace CRC3D3.MToonMaid.Plugin
                     var maid = pair.Key;
                     if (maid == null || maid.status == null)
                     {
-                        pair.Value.ClearFaceHalfShadow();
+                        pair.Value.ClearHeadFrame();
                         pair.Value.ReleaseHairShadow();
                         return;
                     }
                     var settings = GetSettings(maid);
-                    if (settings == null || !settings.enabled || !settings.IsSlotActive(PartGroupRules.HeadSlot))
+                    if (settings == null || !settings.enabled)
                     {
-                        pair.Value.ClearFaceHalfShadow();
+                        pair.Value.ClearHeadFrame();
+                        pair.Value.ReleaseHairShadow();
+                        return;
+                    }
+                    var face = settings.IsSlotActive(PartGroupRules.HeadSlot) ? settings.Resolve(PartGroup.Face) : null;
+                    pair.Value.UpdateHeadFrame(face);
+                    if (face == null)
+                    {
                         pair.Value.ReleaseHairShadow();
                         return;
                     }
@@ -344,11 +354,10 @@ namespace CRC3D3.MToonMaid.Plugin
                             Log.LogWarning("瞳の視線の更新に失敗しました: " + exception);
                         }
                     }
-                    var face = settings.Resolve(PartGroup.Face);
-                    pair.Value.UpdateFaceHalfShadow(face);
                     pair.Value.RenderHairShadow(face);
                 });
             }
+            _hairSilhouette.Draw(camera, _controllers.Values);
         }
 
         private void TickControllers()

@@ -60,7 +60,12 @@ Shader "CRC3D3/MToon10"
         
         _ShadeStrength ("Shade Strength", Range(0, 2)) = 1
         _HairFlatness ("Hair Flatness", Range(0, 1)) = 0
+        [HideInInspector] _CelHairLineScale ("Cel Hair Line Scale", Float) = 1
         _CelTone ("Cel Tone", Range(0, 1)) = 0
+        [HideInInspector] _CelFaceDetails ("Cel Face Details", Float) = 0
+        [HideInInspector] _CelCloth ("Cel Cloth", Float) = 0
+        [HideInInspector] _CelHeadFrill ("Cel Head Frill", Float) = 0
+        [HideInInspector] _CelSkin ("Cel Skin", Float) = 0
         _OutlineAccent ("Outline Accent", Range(0, 1)) = 0
         
         _ScleraRect ("Sclera Rect", Vector) = (0, 0, 0, 0)
@@ -229,7 +234,7 @@ Shader "CRC3D3/MToon10"
             #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile _ FOG_LINEAR
             #pragma multi_compile_instancing
-            #pragma multi_compile _ _ALPHATEST_ON
+            #pragma multi_compile_fragment _ _ALPHATEST_ON _ALPHABLEND_ON
             #pragma multi_compile _ _NORMALMAP
             #pragma multi_compile _ _MTOON_EMISSIVEMAP
             #pragma multi_compile _ _MTOON_RIMMAP
@@ -263,7 +268,7 @@ Shader "CRC3D3/MToon10"
             #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile _ FOG_LINEAR
             #pragma multi_compile_instancing
-            #pragma multi_compile _ _ALPHATEST_ON
+            #pragma multi_compile_fragment _ _ALPHATEST_ON _ALPHABLEND_ON
             #pragma multi_compile _ _NORMALMAP
             #pragma multi_compile _ _MTOON_EMISSIVEMAP
             #pragma multi_compile _ _MTOON_RIMMAP
@@ -290,7 +295,7 @@ Shader "CRC3D3/MToon10"
             #pragma dynamic_branch_local _USE_HARAYURE
             #pragma dynamic_branch_local USE_NYURIN
             #pragma multi_compile_instancing
-            #pragma multi_compile _ _ALPHATEST_ON
+            #pragma multi_compile_fragment _ _ALPHATEST_ON _ALPHABLEND_ON
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             
             #define MTOON_URP
@@ -313,7 +318,7 @@ Shader "CRC3D3/MToon10"
             #pragma dynamic_branch_local _USE_HARAYURE
             #pragma dynamic_branch_local USE_NYURIN
             #pragma multi_compile_instancing
-            #pragma multi_compile _ _ALPHATEST_ON
+            #pragma multi_compile_fragment _ _ALPHATEST_ON _ALPHABLEND_ON
             
             
             #define MTOON_URP
@@ -355,7 +360,7 @@ Shader "CRC3D3/MToon10"
             #pragma dynamic_branch_local _USE_HARAYURE
             #pragma dynamic_branch_local USE_NYURIN
             #pragma multi_compile_instancing
-            #pragma multi_compile _ _ALPHATEST_ON
+            #pragma multi_compile_fragment _ _ALPHATEST_ON _ALPHABLEND_ON
             
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
             #define MTOON_URP
@@ -363,6 +368,37 @@ Shader "CRC3D3/MToon10"
             #pragma vertex MToonDepthVertex
             #pragma fragment MToonDepthFragment
             #include "crc_mtoon_depth.hlsl"
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "CrcHairSilhouette"
+            Tags { "LightMode"="CrcHairSilhouette" }
+            Cull [_M_CullMode]
+            ZWrite On
+            ZTest LEqual
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma dynamic_branch_local _USE_HARAYURE
+            #pragma dynamic_branch_local USE_NYURIN
+            #pragma multi_compile_instancing
+            #pragma multi_compile_fragment _ _ALPHATEST_ON _ALPHABLEND_ON
+            #define MTOON_URP
+            #define CRC_DEPTH
+            #pragma vertex MToonDepthVertex
+            #pragma fragment CrcHairSilhouetteFragment
+            #include "crc_mtoon_depth.hlsl"
+
+            float _CrcHairPart;
+
+            half CrcHairSilhouetteFragment(DepthVaryings input) : SV_Target
+            {
+                MToonDepthFragment(input);
+                // 0 は背景、1 はその他、2 は頭飾り、3〜254 は髪、255 は服。
+                if (_CelCloth > 0 && _CrcHairPart != 2)
+                    return CrcCel_ClothId / 255.0;
+                return (_CrcHairPart == 2 || _HairFlatness > 0 ? _CrcHairPart : 1.0) / 255.0;
+            }
             ENDHLSL
         }
     }

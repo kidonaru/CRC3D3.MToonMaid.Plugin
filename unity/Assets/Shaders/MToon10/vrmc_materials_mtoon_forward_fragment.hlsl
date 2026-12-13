@@ -32,22 +32,253 @@ half3 MToonFragment_AdditionalLight(const Varyings input, const float3 normalWS,
 }
 #endif
 
+half CrcCel_Blush(float2 offset, float2 radius)
+{
+    const float2 p = offset / radius;
+    const half fade = saturate(1 - dot(p, p));
+    return fade * fade;
+}
+
+static const half3 CrcCel_SkinHighlight = half3(1, 0.99h, 0.965h);
+
+half CrcCel_SkinEdge(const MToonInput input, half3 lightDir, float gap)
+{
+    const float2 normal = mul((float3x3)GetWorldToViewMatrix(), input.normalWS).xy;
+    const float2 light = mul((float3x3)GetWorldToViewMatrix(), lightDir).xy;
+    const bool face = _CelFaceDetails > 0;
+    // あごの下まで光をつなぎ、反対の頬には細い反射光を残す。
+    const half key = face
+        ? lerp(0.44h, 1.0h, smoothstep(-0.35, 0.30, normal.x * light.x))
+        : smoothstep(-0.22, 0.32, dot(normal, light));
+    const half facing = abs(dot(input.normalWS, input.viewDirWS));
+    uint w, h;
+    _CrcHairSilhouette.GetDimensions(w, h);
+    const float2 size = float2(w, h);
+    const float2 pixel = input.pixel * (size / _ScaledScreenParams.xy);
+    if (w < 2 || h < 2 || CrcCel_PartAt(pixel, size).x == 0)
+        return key * (1 - smoothstep(0.215h, 0.30h, facing));
+
+    const float depth = -TransformWorldToView(input.positionWS).z;
+    const float px = abs(UNITY_MATRIX_P._m11) * size.y * 0.5 / max(depth, 0.01);
+    const float width = min(9.0, px * 0.0046) * lerp(0.38, 1.0, key);
+    // 顔の輪郭は投影先の上下反転に合わせて外側を探す。
+    const float2 dir = normal * float2(1, face ? -_ProjectionParams.x : -1);
+    const float2 at = pixel + dir * width;
+    const float2 nearPart = CrcCel_PartAt(at - dir * 0.45, size);
+    const float2 farPart = CrcCel_PartAt(at + dir * 0.45, size);
+    const half edge = 0.5h * ((LinearEyeDepth(abs(nearPart.y), _ZBufferParams) > depth + gap)
+                           + (LinearEyeDepth(abs(farPart.y), _ZBufferParams) > depth + gap));
+    return edge * saturate(width) * lerp(0.16h, 1.0h, key) * (1 - smoothstep(0.37h, 0.7h, facing));
+}
+
+half3 CrcCel_Skin(half3 source, const MToonInput input, half3 lightDir)
+{
+    const float2 uv = input.uv;
+    // crc_skin の明るい面を3か所読み、色むらの影響が小さい中央値を使う。
+    const half3 a = MTOON_SAMPLE_TEXTURE2D_LOD(_MainTex, float2(0.91, 0.05), 0).rgb;
+    const half3 b = MTOON_SAMPLE_TEXTURE2D_LOD(_MainTex, float2(0.30, 0.50), 0).rgb;
+    const half3 c = MTOON_SAMPLE_TEXTURE2D_LOD(_MainTex, float2(0.69, 0.08), 0).rgb;
+    const half3 pigment = max(min(a, b), min(max(a, b), c)) * _Color.rgb;
+    const half3 diff = (pigment - source) / max(pigment, 0.20h);
+    const half shade = dot(diff, half3(0.24h, 0.46h, 0.30h));
+    const half border = max(0.022h, 0.55h * fwidth(shade));
+    const half fold = smoothstep(0.066h - border, 0.066h + border, shade);
+    const half3 delta = abs(diff);
+    const half mask = 1 - smoothstep(0.16h, 0.32h, max(delta.r, max(delta.g, delta.b)));
+    const half3 skin = lerp(source, pigment, mask * lerp(0.78h, 0.29h, fold));
+
+    // crc_skin の描き込みに合わせ、肩の光は前面・背面・上腕のUVをまたいでつなぐ。
+    const float2 p = float2(abs(uv.x - 0.5), uv.y);
+    const half front = CrcCel_Blush(p - float2(0.090, 0.958), float2(0.030, 0.040));
+    const half back = CrcCel_Blush(p - float2(0.101, 0.497), float2(0.031, 0.034));
+    const half cap = CrcCel_Blush(p - float2(0.401, 0.824), float2(0.048, 0.044)) * step(p.y, 0.795);
+    const half shoulder = max(max(front, back), cap);
+    const half upperArm = CrcCel_Blush(p - float2(0.415, 0.732), float2(0.034, 0.067));
+    const half elbow = CrcCel_Blush(p - float2(0.455, 0.647), float2(0.044, 0.045));
+    const half forearm = CrcCel_Blush(p - float2(0.401, 0.551), float2(0.028, 0.049));
+    const half knee = CrcCel_Blush(p - float2(0.251, 0.218), float2(0.039, 0.036));
+    const half warmth = max(shoulder, max(elbow, knee)) + 0.52h * upperArm + 0.36h * forearm;
+    const half3 tint = skin + mask * warmth * half3(0.042h, -0.077h, -0.043h);
+
+    const half hand = (p.x > 0.142 && p.y > 0.46 && p.y < 0.75)
+        ? 1 - step(0.32, p.x) * smoothstep(0.463, 0.50, p.y) : 0;
+    // 指同士の小さな奥行き差も輪郭として拾う。
+    const half edge = CrcCel_SkinEdge(input, lightDir, lerp(0.04, 0.012, hand));
+
+    // crc_skin の爪は小指から親指までほぼ等間隔に並ぶ。
+    const float nail = clamp(round((p.x - 0.34) / 0.035), 0, 4);
+    const float lengthUV = nail == 0 ? 0.005 : (nail == 2 || nail == 4 ? 0.008 : 0.0065);
+    const float y = (p.y - 0.819) / lengthUV;
+    const float x = (p.x - (0.344 + nail * 0.035) + 0.0015 * y + 0.0011 * y * y) / 0.003;
+    const float stroke = length(float2(x, y));
+    const float aa = clamp(0.5 * fwidth(stroke), 0.12, 1.0);
+    const half glint = 1 - smoothstep(1 - aa, 1 + aa, stroke);
+    return lerp(tint, CrcCel_SkinHighlight, mask * max(edge, glint));
+}
+
+half CrcCel_ClothEdge(const MToonInput input)
+{
+    uint w, h;
+    _CrcHairSilhouette.GetDimensions(w, h);
+    if (w < 2 || h < 2)
+        return 0;
+
+    const float2 size = float2(w, h);
+    const float2 pixel = input.pixel * (size / _ScaledScreenParams.xy);
+    const float depth = -TransformWorldToView(input.positionWS).z;
+    const float width = _OutlineWidth * abs(UNITY_MATRIX_P._m11) * size.y * 0.5
+                      * min(1.0, _OutlineNearDistance / max(depth, 0.01));
+    // 肌に沿う裾は部位の違い、布同士の重なりは奥行きの差で拾う。
+    const float gap = max(0.004, depth * depth * 0.001);
+    const int2 offsets[8] = { int2(-1, -1), int2(0, -1), int2(1, -1), int2(-1, 0),
+                              int2(1, 0), int2(-1, 1), int2(0, 1), int2(1, 1) };
+    float2 edge = 0;
+    half coverage = 0;
+    [unroll]
+    for (int i = 0; i < 8; ++i)
+    {
+        const float2 dir = offsets[i];
+        const float2 part = CrcCel_PartAt(pixel + dir, size);
+        const float delta = LinearEyeDepth(abs(part.y), _ZBufferParams) - depth;
+        const half outside = part.x == CrcCel_ClothId ? smoothstep(gap, gap * 3.0, delta)
+                                                      : smoothstep(-gap, 0.0, delta);
+        edge += dir * outside;
+        coverage += outside;
+    }
+    if (coverage == 0)
+        return 0;
+
+    // 線の内側に布が続かないレースや鎖は淡くする。
+    const float2 inner = pixel - 1.3 * edge;
+    const float2 side = float2(-edge.y, edge.x);
+    const half support = (CrcCel_PartAt(inner, size).x == CrcCel_ClothId)
+                       + (CrcCel_PartAt(inner - side, size).x == CrcCel_ClothId)
+                       + (CrcCel_PartAt(inner + side, size).x == CrcCel_ClothId);
+    const float pressure = dot(edge, float2(0.61, 0.79 * _ProjectionParams.x)) / 3.0;
+    const half stroke = saturate(length(edge) / 3.0) * saturate(width * (0.94 + 0.36 * pressure));
+    const half detail = (0.13h + 0.87h * smoothstep(0.5h, 3.0h, support)) * (1 - 0.72h * smoothstep(3.0h, 5.0h, coverage));
+    return stroke * detail * saturate(1.85h * _CelCloth * _OutlineAccent) * (0.81h + 0.18h * pressure);
+}
+
+half3 CrcCel_Cloth(half3 source, float2 uv, out half foldShadow)
+{
+    const half3 luma = half3(0.299h, 0.587h, 0.114h);
+    // 縮小用のミップマップがない布でも、細い縞や縫い目を画素の周囲から拾う。
+    const float2 dx = ddx(uv);
+    const float2 dy = ddy(uv);
+    const float2 a = 0.58 * dx + 0.18 * dy;
+    const float2 b = 0.58 * dy - 0.18 * dx;
+    const half4 s0 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv - a);
+    const half4 s1 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + a);
+    const half4 s2 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv - b);
+    const half4 s3 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + b);
+    const half4 samples = (s0 + s1 + s2 + s3) * 0.25h;
+    const half3 filtered = lerp(source, samples.rgb * _Color.rgb, 0.56h * samples.a);
+    const half y = dot(filtered, luma);
+    const half chroma = max(filtered.r, max(filtered.g, filtered.b)) - min(filtered.r, min(filtered.g, filtered.b));
+    const half width = clamp(0.6h * fwidth(y), 0.01h, 0.08h);
+
+    // 濃色の布は明暗の二色に寄せ、黒い線と彩度の高い装飾は残す。
+    const half dark = smoothstep(0.045h, 0.16h, y) * (1 - smoothstep(0.37h, 0.46h, y));
+    const half tone = lerp(0.19h, 0.37h, smoothstep(0.28h - width, 0.28h + width, y));
+    const half3 base = filtered + (tone - y) * dark * (1 - smoothstep(0.22h, 0.45h, chroma));
+
+    // 白布に描かれた青紫のしわを地色から分離し、照明の影と一度だけ合成する。
+    const half cool = max(0, filtered.b - max(filtered.r, filtered.g));
+    const half white = smoothstep(0.44h, 0.55h, y) * smoothstep(0.69h, 0.84h, filtered.b + 2 * cool)
+        * (1 - smoothstep(0.16h, 0.28h, chroma));
+    half3 flat = saturate(base + white * (0.956h - y) * half3(1, 1.04h, 0.72h));
+    half clothMask = white;
+    if (_CelHeadFrill > 0)
+    {
+        // 紺の帯と金縁を避け、白いひだの奥の紫だけを二色に整理する。
+        const half violet = smoothstep(0, 0.02h, filtered.r - filtered.g) * smoothstep(0.025h, 0.07h, cool)
+            * smoothstep(0.26h, 0.36h, y) * (1 - smoothstep(0.60h, 0.72h, y));
+        const half root = 1 - smoothstep(0.465h - width, 0.465h + width, y);
+        flat = lerp(flat, saturate(filtered + (0.95h - 0.22h * root - y)), violet);
+        clothMask = max(white, violet);
+    }
+    foldShadow = clothMask * (1 - smoothstep(0.81h - width, 0.81h + width, y)) * _CelCloth;
+
+    // 隣が透けているレースには濃い縁を足さない。
+    const half3 inkLuma = luma * _Color.rgb;
+    const half peak = max(max(dot(s0.rgb, inkLuma), dot(s1.rgb, inkLuma)),
+                          max(dot(s2.rgb, inkLuma), dot(s3.rgb, inkLuma)));
+    const half gap = peak - y;
+    const half seam = smoothstep(0.023h, 0.125h, gap);
+
+    // 布の両側より暗い谷だけを拾い、片側に続く大きな影の境界は残す。
+    #if defined(_ALPHABLEND_ON)
+    const float2 offset = float2(0.115, 0);
+    #else
+    const float2 offset = float2(0.007, 0);
+    #endif
+    const half left = dot(MTOON_SAMPLE_TEXTURE2D(_MainTex, uv - offset).rgb, inkLuma);
+    const half right = dot(MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + offset).rgb, inkLuma);
+    const half valley = smoothstep(0.014h, 0.078h, min(left, right) - y);
+    #if defined(_ALPHABLEND_ON)
+    // 靴下は脚に沿う縦帯を影にせず、膝の局所的な折れだけを残す。
+    const half sock = smoothstep(0.56h, 0.68h, y) * (1 - smoothstep(0.12h, 0.22h, chroma));
+    flat = lerp(flat, filtered + (0.96h - y), valley * sock);
+    foldShadow *= valley;
+    const half crease = 0;
+    #else
+    const half crease = white * valley;
+    #endif
+    const half ink = max(seam, 0.16h * crease) * _OutlineAccent * samples.a;
+    return lerp(flat, _OutlineColor.rgb, ink * 0.95h);
+}
+
 half3 CrcCel_Hair(half3 flat, half3 source, float2 uv)
 {
-    // 毛束は U 方向に並ぶ。片側だけ明るい境界でも暗い側に線を残す。
+    // 毛束の両縁を画素幅で積分し、細い線にも中間の濃さを残す。
     const float pixelWidth = length(float2(ddx(uv.x), ddy(uv.x)));
-    const float2 offset = float2(min(1.65 * pixelWidth, 0.005), 0);
-    const half3 left = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv - offset).rgb;
-    const half3 right = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + offset).rgb;
     const half3 luma = half3(0.299h, 0.587h, 0.114h);
-    const half value = dot(source, luma);
-    const half contrast = dot((left + right) * (0.5h * _Color.rgb) - source, luma);
-    const half aa = max(lerp(0.018h, 0.034h, _OutlineAccent), 0.65h * fwidth(contrast));
-    const half threshold = lerp(0.049h, 0.071h, _OutlineAccent);
-    const half strandMask = smoothstep(threshold - aa, threshold + aa, contrast) * (1 - smoothstep(0.0016, 0.005, pixelWidth));
-    const half shine = smoothstep(0.205h, 0.235h, value - dot(flat, luma));
-    const half3 hair = lerp(flat, half3(1, 0.91h, 0.88h), 0.38h * shine);
-    return lerp(hair, _OutlineColor.rgb, lerp(0.88h, 1.0h, _OutlineAccent) * strandMask);
+    const half contrast = dot(source - flat, luma);
+    const half light = smoothstep(-0.10h, 0.23h, contrast);
+    const float radius = min(0.0011 + (1.85 - 0.65 * light) * pixelWidth, 0.006) * _CelHairLineScale;
+    const float2 inner = float2(radius - min(0.45 * pixelWidth, 0.002), 0);
+    const float2 outer = float2(2 * radius - inner.x, 0);
+    const half4 l0 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv - inner);
+    const half4 l1 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv - outer);
+    const half4 r0 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + inner);
+    const half4 r1 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + outer);
+    const half a = dot(l0.rgb * l0.a + l1.rgb * l1.a, luma) * 0.5h;
+    const half b = dot(r0.rgb * r0.a + r1.rgb * r1.a, luma) * 0.5h;
+    const half ratio = min(a, b) / max(max(a, b), 0.001h);
+    const half boundary = 1 - smoothstep(0.03h, 0.83h, ratio);
+
+    // 塗りの明暗差の片側にだけ細い線を入れ、同じ毛束に平行線が重なるのを防ぐ。
+    const half tip = smoothstep(0.05h, 0.13h, dot(l0.rgb - source, luma));
+    const half pen = tip * smoothstep(0.08h, 0.19h, a - b) * smoothstep(0.06h, 0.20h, b);
+    const half detail = pen * (1 - smoothstep(0.03h, 0.15h, contrast)) * (1 - 0.25h * _OutlineAccent);
+    const half stroke = max(1.13h * boundary, detail) * (1 - smoothstep(0.0026, 0.006, pixelWidth));
+    const half shine = smoothstep(0.26h, 0.31h, contrast);
+    const half3 hair = lerp(flat, 1, 0.22h * shine);
+    return lerp(hair, _OutlineColor.rgb, saturate(stroke));
+}
+
+half3 CrcCel_FaceDetails(half3 skin, float2 uv, half3 viewDir)
+{
+    // face001 の顔 UV 上で、鼻筋を横の肌でならし、鼻先だけを残す。
+    const float2 nose = uv - float2(0.501, 0.348);
+    const float2 pixel = max(fwidth(uv), 1e-5);
+    const half3 cheek = MTOON_SAMPLE_TEXTURE2D(_MainTex, float2(0.535, uv.y)).rgb * _Color.rgb;
+    skin = lerp(skin, cheek, 1 - smoothstep(0.027, 0.047, length(nose)));
+    const float2 tip = nose * float2(1, 0.26);
+    const half mark = 1 - smoothstep(0.0007, 0.0007 + pixel.x, length(tip));
+    const half front = MToon_IsFaceHalfShadowOn() ? smoothstep(0.71h, 0.86h, dot(_FaceHalfForward.xyz, viewDir)) : 1;
+    skin = lerp(skin, _OutlineColor.rgb, mark * front);
+
+    // 頬の斜線は顔の曲面に沿わせ、遠景では画素幅に合わせて薄くする。
+    const float2 p = float2(abs(uv.x - 0.5) - 0.165, uv.y - 0.362);
+    const float stroke = (uv.x - 0.23 * p.y) * 91;
+    const float taper = frac(floor(stroke) * 0.618) - 0.5;
+    const float d = abs(frac(stroke) - 0.5);
+    const float width = max(pixel.x * 91, 0.04);
+    const half hatch = saturate((0.048 - d) / width + 0.5) * saturate(0.096 / width);
+    const half blush = 1 - smoothstep(0.75, 1.1, length(p * float2(19, 29 + 10 * taper)));
+    return skin * (1 - half3(0.10h, 0.23h, 0.22h) * blush * hatch);
 }
 
 half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
@@ -80,7 +311,12 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     litColor.rgb = CrcGame_ApplyNyurin(litColor.rgb, input.nyurinUv);
 
     
-    const half alpha = GetMToonGeometry_Alpha(litColor);
+    half alpha = GetMToonGeometry_Alpha(litColor);
+    #if defined(_ALPHATEST_ON) && !defined(MTOON_PASS_OUTLINE)
+    // カットアウトの布の縁でマルチサンプルの被覆率を返す。
+    const half coverage = saturate(0.5h + (litColor.a - _Cutoff) / max(fwidth(litColor.a), 0.001h));
+    alpha = lerp(alpha, coverage, _CelCloth);
+    #endif
     CrcGame_ClipOcclusionCut(input.positionWS, input.normalWS, input.pos.xy);
 
     
@@ -92,6 +328,7 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     
     MToonInput mtoonInput;
     mtoonInput.uv = uv;
+    mtoonInput.pixel = input.pos.xy;
     mtoonInput.positionWS = input.positionWS;
     mtoonInput.normalWS = normalWS;
     mtoonInput.viewDirWS = normalize(input.viewDirWS);
@@ -100,11 +337,48 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     mtoonInput.baseColor = litColor.rgb;
     mtoonInput.alpha = alpha;
     mtoonInput.isSclera = isSclera;
+    mtoonInput.clothFoldShadow = 0;
     mtoonInput.scleraColor = scleraColor;
     MToon_PrefetchTextures(mtoonInput);
     // 明るい側の色にだけ重ねるのは採らない。陰の側は _ShadowTex を読み直すので、陰に入るほど乳輪・乳首が消える
     mtoonInput.shadowTexColor.rgb = CrcGame_ApplyNyurin(mtoonInput.shadowTexColor.rgb, input.nyurinUv);
     #if !defined(MTOON_PASS_OUTLINE)
+    UNITY_BRANCH
+    if (_CelSkin > 0 || _CelCloth > 0)
+    {
+        half3 flat;
+        UNITY_BRANCH
+        if (_CelSkin > 0)
+            flat = CrcCel_Skin(litColor.rgb, mtoonInput, unityLighting.directLightDirection);
+        else
+        {
+            flat = CrcCel_Cloth(litColor.rgb, uv, mtoonInput.clothFoldShadow);
+            #if defined(_ALPHABLEND_ON)
+            // 靴下のUは履き口からつま先へ進む。膝下と足首で影を細くする。
+            const half shin = smoothstep(0.26h, 0.44h, uv.x) * (1 - smoothstep(0.44h, 0.61h, uv.x));
+            const half ankle = smoothstep(0.50h, 0.72h, uv.x) * (1 - smoothstep(0.72h, 0.81h, uv.x));
+            mtoonInput.shadingShift += _CelCloth * (0.29h * shin + 0.43h * ankle);
+            // 膝の折れは、すねの陰から光の当たる側へ短く伸ばす。
+            const half kneeLight = dot(normalWS, unityLighting.directLightDirection) + mtoonInput.shadingShift;
+            const half taper = 0.72h - 0.78h * smoothstep(0.196h, 0.261h, uv.x);
+            mtoonInput.clothFoldShadow *= 1 - smoothstep(taper - 0.06h, taper + 0.06h, kneeLight);
+            #endif
+        }
+        mtoonInput.baseColor = lerp(litColor.rgb, flat, max(_CelSkin, _CelCloth));
+        mtoonInput.litColor = mtoonInput.baseColor * _ToonRampLitColor.rgb;
+        mtoonInput.shadowTexColor = saturate(mtoonInput.shadowTexColor + (mtoonInput.baseColor - litColor.rgb));
+    }
+    UNITY_BRANCH
+    if (_CelFaceDetails > 0)
+    {
+        const half3 face = CrcCel_FaceDetails(litColor.rgb, uv, mtoonInput.viewDirWS);
+        const half cheek = smoothstep(0.025, 0.09, abs(uv.x - 0.5)) * (1 - smoothstep(0.36, 0.44, uv.y));
+        const half edge = CrcCel_SkinEdge(mtoonInput, unityLighting.directLightDirection, 0.012);
+        const half3 skin = lerp(face, CrcCel_SkinHighlight, cheek * edge);
+        mtoonInput.baseColor = lerp(litColor.rgb, skin, _CelFaceDetails);
+        mtoonInput.litColor = mtoonInput.baseColor * _ToonRampLitColor.rgb;
+        mtoonInput.shadowTexColor = lerp(mtoonInput.shadowTexColor, skin, _CelFaceDetails);
+    }
     UNITY_BRANCH
     if (_HairFlatness > 0)
     {
@@ -193,6 +467,9 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     col.rgb = CrcGame_ApplyHairFaceShadow(col.rgb, hairCoverage, faceFrontWeight, faceHalfLit);
     const half3 cel = saturate(col.rgb) * half3(0.84h, 0.81h, 0.80h) + half3(0.077h, 0.08h, 0.12h);
     col.rgb = lerp(col.rgb, cel, _CelTone);
+    UNITY_BRANCH
+    if (_CelCloth > 0 && _OutlineAccent > 0 && _OutlineWidthMode == 0)
+        col.rgb = lerp(col.rgb, _OutlineColor.rgb, CrcCel_ClothEdge(mtoonInput));
     #else
     col.rgb = lerp(col.rgb, half3(0.28h, 0.30h, 0.34h), _OutlineAccent * input.outlineLight * input.outlineLight);
     #endif

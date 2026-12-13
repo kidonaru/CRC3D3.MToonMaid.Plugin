@@ -23,6 +23,32 @@ namespace CRC3D3.MToonMaid.Plugin
             return PartGroup.Costume;
         }
 
+        public static float HairLineScale(string slotCategory)
+        {
+            if (slotCategory == "hairF")
+            {
+                return 0.7f;
+            }
+            if (slotCategory == "hairR" || slotCategory == "hairS" || slotCategory == "hairS_2"
+                || slotCategory == "hairT" || slotCategory == "hairT_2")
+            {
+                return 0.52f;
+            }
+            return 1f;
+        }
+
+        public static bool UsesClothShading(string slotCategory)
+        {
+            return slotCategory == "wear" || slotCategory == "skirt" || slotCategory == "onepiece"
+                || slotCategory == "shirt" || slotCategory == "jacket" || slotCategory == "vest" || slotCategory == "glove"
+                || slotCategory == "accHead" || slotCategory == "stkg";
+        }
+
+        public static bool UsesSkinShading(PartGroup group, string materialName)
+        {
+            return group == PartGroup.Skin && materialName == "crc_skin";
+        }
+
         /// <summary>前髪の影を受けるグループ。前髪が落とす先は顔だけ</summary>
         public static bool UsesHairShadow(PartGroup group)
         {

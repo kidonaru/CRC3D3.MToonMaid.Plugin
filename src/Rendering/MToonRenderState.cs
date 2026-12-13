@@ -5,13 +5,14 @@ namespace CRC3D3.MToonMaid.Plugin
 {
     /// <summary>
     /// UniVRM MToonValidator (MIT) の移植。AlphaMode 等からブレンド・カリング・キーワードを決める。
-    /// 置き換え対象は不透明・Cutout だけなので半透明の分岐は持たない。
     /// renderQueue は元の値へ戻す方針のためここでは決めない
     /// </summary>
     public struct MToonRenderState
     {
         private const int BlendOne = 1;
         private const int BlendZero = 0;
+        internal const int BlendSrcAlpha = 5;
+        internal const int BlendOneMinusSrcAlpha = 10;
 
         public int srcBlend;
         public int dstBlend;
@@ -44,12 +45,18 @@ namespace CRC3D3.MToonMaid.Plugin
                     s.alphaToMask = 1;
                     s.renderType = "TransparentCutout";
                     break;
+                case MToonProps.AlphaModeBlend:
+                    s.srcBlend = BlendSrcAlpha;
+                    s.dstBlend = BlendOneMinusSrcAlpha;
+                    s.zWrite = 0;
+                    s.renderType = "Transparent";
+                    break;
                 default:
-                    throw new ArgumentOutOfRangeException(nameof(alphaMode), alphaMode, "不透明・Cutout 以外は未対応");
+                    throw new ArgumentOutOfRangeException(nameof(alphaMode), alphaMode, "未対応のアルファモードです");
             }
 
             s.Toggle(MToonProps.KeywordAlphaTest, alphaMode == MToonProps.AlphaModeCutout);
-            s.Toggle(MToonProps.KeywordAlphaBlend, false);
+            s.Toggle(MToonProps.KeywordAlphaBlend, alphaMode == MToonProps.AlphaModeBlend);
             s.Toggle(MToonProps.KeywordOutlineWorld, outlineMode == MToonProps.OutlineModeWorld);
             s.Toggle(MToonProps.KeywordOutlineScreen, outlineMode == MToonProps.OutlineModeScreen);
             s.Toggle(MToonProps.KeywordParameterMap, hasParameterMap);

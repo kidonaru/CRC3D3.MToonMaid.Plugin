@@ -26,6 +26,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string GameRimPower = "_RimPower";
         public const string GameRimShift = "_RimShift";
         public const string GameSrcBlend = "_SrcBlend";
+        public const string GameDstBlend = "_DstBlend";
         public const string GameZWrite = "_ZWrite";
 
         public const string AlphaMode = "_AlphaMode";
@@ -43,7 +44,12 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string UseOutlineTex = "_UseOutlineTex";
         public const string OutlineTex = "_OutlineTex";
         public const string HairFlatness = "_HairFlatness";
+        public const string CelHairLineScale = "_CelHairLineScale";
         public const string CelTone = "_CelTone";
+        public const string CelFaceDetails = "_CelFaceDetails";
+        public const string CelCloth = "_CelCloth";
+        public const string CelHeadFrill = "_CelHeadFrill";
+        public const string CelSkin = "_CelSkin";
         public const string ShadingShiftTex = "_ShadingShiftTex";
         public const string UvAnimMaskTex = "_UvAnimMaskTex";
 
@@ -140,6 +146,7 @@ namespace CRC3D3.MToonMaid.Plugin
 
         public const int AlphaModeOpaque = 0;
         public const int AlphaModeCutout = 1;
+        public const int AlphaModeBlend = 2;
         public const int OutlineModeNone = 0;
         public const int OutlineModeWorld = 1;
         public const int OutlineModeScreen = 2;

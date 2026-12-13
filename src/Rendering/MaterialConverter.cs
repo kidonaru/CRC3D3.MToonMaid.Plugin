@@ -11,15 +11,17 @@ namespace CRC3D3.MToonMaid.Plugin
             MToonShader = mtoonShader;
         }
 
-        public static bool IsTarget(Material m)
+        public static bool IsTarget(Material m, string slotCategory = null, float celTone = 0f)
         {
-            return m != null && m.shader != null && ToonMaterialClassifier.IsTarget(CreateMaterialInfo(m, m.shaderKeywords));
+            return m != null && m.shader != null
+                && ToonMaterialClassifier.IsTarget(CreateMaterialInfo(m, m.shaderKeywords), slotCategory, celTone);
         }
 
-        public MaterialBackup Convert(Material m, PartGroup group, GroupSettings settings)
+        public MaterialBackup Convert(Material m, PartGroup group, GroupSettings settings, string slotCategory = null)
         {
             var original = new MaterialProperties(m, m.shader);
             var backup = CaptureBackup(m, group, m.shaderKeywords);
+            backup.slotCategory = slotCategory;
             backup.properties = new PropertyRestoreSet();
             backup.properties.Capture(original, original.OriginalNames);
             try
@@ -39,6 +41,7 @@ namespace CRC3D3.MToonMaid.Plugin
             var original = new MaterialProperties(m, m.shader);
             var next = CaptureBackup(m, backup.group,
                 MToonRenderState.StripOwnKeywords(m.shaderKeywords, backup.keywords));
+            next.slotCategory = backup.slotCategory;
             next.properties = backup.properties.Clone();
             next.properties.Recapture(original, original.OriginalNames);
             // 共有色をそのまま読み直す案は採らない。シェーダーだけ戻された場合に MToon の色を元の色として控えてしまう。
@@ -60,7 +63,16 @@ namespace CRC3D3.MToonMaid.Plugin
         {
             var flatHair = backup.group == PartGroup.Hair && backup.outlineFromTex && m.GetTexture(MToonProps.OutlineTex) != null;
             m.SetFloat(MToonProps.HairFlatness, flatHair ? Mathf.Clamp01(settings.hairFlatness) : 0f);
-            m.SetFloat(MToonProps.CelTone, Mathf.Clamp01(settings.celTone));
+            var celTone = Mathf.Clamp01(settings.celTone);
+            var cloth = PartGroupRules.UsesClothShading(backup.slotCategory) ? celTone : 0f;
+            var skin = PartGroupRules.UsesSkinShading(backup.group, m.name) ? celTone : 0f;
+            m.SetFloat(MToonProps.CelCloth, cloth);
+            m.SetFloat(MToonProps.CelHeadFrill, backup.slotCategory == "accHead" ? cloth : 0f);
+            m.SetFloat(MToonProps.CelSkin, skin);
+            if (backup.group == PartGroup.Hair)
+                m.SetFloat(MToonProps.CelHairLineScale, PartGroupRules.HairLineScale(backup.slotCategory));
+            m.SetFloat(MToonProps.CelTone, celTone);
+            m.SetFloat(MToonProps.CelFaceDetails, backup.group == PartGroup.Face && m.name == "crc2_face001_skin" ? celTone : 0f);
             m.SetFloat(MToonProps.FaceHalfShadow, FaceHalfShadowParams.Enabled(settings.faceHalfShadow, backup.group) ? 1f : 0f);
             m.SetFloat(MToonProps.FaceHalfAngle, FaceHalfShadowParams.HalfAngle(settings.faceHalfAngle));
             m.SetFloat(MToonProps.FaceFullAngle, FaceHalfShadowParams.FullAngle(settings.faceHalfAngle, settings.faceFullAngle));
@@ -71,9 +83,11 @@ namespace CRC3D3.MToonMaid.Plugin
             m.SetFloat(MToonProps.FaceFrontShadowStrength, FaceHalfShadowParams.FrontShadowStrength(settings.faceFrontShadowStrength));
             var material = new MaterialProperties(m, backup.shader);
             var properties = backup.properties;
-            properties.Write(material, MToonProps.ShadingShiftFactor, settings.shadingShift);
-            properties.Write(material, MToonProps.ShadingToonyFactor, settings.shadingToony);
-            properties.Write(material, MToonProps.ShadeStrength, ShadowRateParams.ClampShadeStrength(settings.shadeStrength));
+            // 布や肌に描かれた陰影と照明の影が重なるのを抑える。
+            properties.Write(material, MToonProps.ShadingShiftFactor, settings.shadingShift + 0.15f * cloth + 0.293f * skin);
+            properties.Write(material, MToonProps.ShadingToonyFactor, settings.shadingToony * (1f - 0.065f * skin));
+            var shadeStrength = ShadowRateParams.ClampShadeStrength(settings.shadeStrength);
+            properties.Write(material, MToonProps.ShadeStrength, shadeStrength * (1f - 0.22f * cloth - 0.213f * skin));
             properties.Write(material, MToonProps.ShadeColor, ToColor(settings.shadeColor));
             properties.Write(material, MToonProps.ToonRampLitColor, Color.white);
             properties.Write(material, MToonProps.UseShadowRateToon, GameShadingRule.UseShadowRateToonValue(settings.useGameShadowRate));
@@ -98,7 +112,7 @@ namespace CRC3D3.MToonMaid.Plugin
                     OutlineParams.GameWidth((float)capturedGameWidth, settings.outlineGameWidthScale));
             }
             properties.Write(material, MToonProps.OutlineWidthMode, outlineMode);
-            properties.Write(material, MToonProps.OutlineWidth, settings.outlineWidth);
+            properties.Write(material, MToonProps.OutlineWidth, settings.outlineWidth * (1f + 0.9f * cloth + 0.111f * skin));
             properties.Write(material, MToonProps.OutlineNearDistance, settings.outlineNearDistance);
             m.SetFloat(MToonProps.OutlineAccent, useGameWidth || !settings.outlineEnabled ? 0f : Mathf.Clamp01(settings.outlineAccent));
             properties.Write(material, MToonProps.OutlineLightingMix, settings.outlineLightingMix);
@@ -136,6 +150,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private static MaterialBackup CaptureBackup(Material m, PartGroup group, string[] keywords)
         {
             var info = CreateMaterialInfo(m, keywords);
+            var alphaMode = ToonMaterialClassifier.AlphaMode(info);
             return new MaterialBackup
             {
                 shader = m.shader,
@@ -144,8 +159,8 @@ namespace CRC3D3.MToonMaid.Plugin
                 group = group,
                 hadOutline = ToonMaterialClassifier.HasOutline(info),
                 outlineFromTex = ToonMaterialClassifier.UsesOutlineTex(info),
-                isCutout = ToonMaterialClassifier.IsCutout(info),
-                cullSide = CullModeRule.Resolve(ReadFloat(m, "_Cull", float.NaN), ToonMaterialClassifier.IsCutout(info)),
+                alphaMode = alphaMode,
+                cullSide = CullModeRule.Resolve(ReadFloat(m, "_Cull", float.NaN), alphaMode == MToonProps.AlphaModeCutout),
                 rimColor = m.HasProperty(MToonProps.RimColor) ? m.GetColor(MToonProps.RimColor) : Color.black,
                 rimPower = ReadFloat(m, MToonProps.GameRimPower, RimParams.DefaultPower),
                 rimShift = ReadFloat(m, MToonProps.GameRimShift, RimParams.DefaultShift),
@@ -160,8 +175,7 @@ namespace CRC3D3.MToonMaid.Plugin
             // 前回の描画値を残す案は採らない。ゲームがシェーダーを戻した後の再変換で、古い影マップを読む。
             HairShadowRenderer.Clear(m);
             var material = new MaterialProperties(m, backup.shader);
-            backup.properties.Write(material, MToonProps.AlphaMode,
-                backup.isCutout ? MToonProps.AlphaModeCutout : MToonProps.AlphaModeOpaque);
+            backup.properties.Write(material, MToonProps.AlphaMode, backup.alphaMode);
             backup.properties.Write(material, MToonProps.DoubleSided, backup.cullSide == CullSide.Off ? 1 : 0);
             // 影側のテクスチャを空のままにするのは採らない。MToon の既定は白なので、影側が白一色に光る
             // 今の値で空かを見るのは採らない。再変換ではプラグインが入れた _MainTex が残っていて、書かずに済ませると OFF で空へ戻らない
@@ -176,7 +190,8 @@ namespace CRC3D3.MToonMaid.Plugin
         private static GameMaterialInfo CreateMaterialInfo(Material m, string[] keywords)
         {
             return new GameMaterialInfo(m.shader.name, m.name, keywords,
-                ReadFloat(m, MToonProps.GameSrcBlend, -1f), ReadFloat(m, MToonProps.GameZWrite, -1f), m.renderQueue);
+                ReadFloat(m, MToonProps.GameSrcBlend, -1f), ReadFloat(m, MToonProps.GameZWrite, -1f), m.renderQueue,
+                ReadFloat(m, MToonProps.GameDstBlend, -1f));
         }
 
         private static void ApplyRenderState(Material m, MaterialProperties material, MaterialBackup backup, int outlineMode)
@@ -184,9 +199,7 @@ namespace CRC3D3.MToonMaid.Plugin
             var hasParameterMap = m.GetTexture(MToonProps.ShadingShiftTex) != null
                 || m.GetTexture(MToonProps.OutlineWidthTex) != null
                 || m.GetTexture(MToonProps.UvAnimMaskTex) != null;
-            var state = MToonRenderState.Resolve(
-                backup.isCutout ? MToonProps.AlphaModeCutout : MToonProps.AlphaModeOpaque,
-                backup.cullSide, outlineMode, hasParameterMap);
+            var state = MToonRenderState.Resolve(backup.alphaMode, backup.cullSide, outlineMode, hasParameterMap);
             backup.properties.Write(material, MToonProps.SrcBlend, state.srcBlend);
             backup.properties.Write(material, MToonProps.DstBlend, state.dstBlend);
             backup.properties.Write(material, MToonProps.ZWrite, state.zWrite);

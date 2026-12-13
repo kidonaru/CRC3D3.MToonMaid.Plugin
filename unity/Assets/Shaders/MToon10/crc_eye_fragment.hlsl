@@ -121,16 +121,18 @@ half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 hi
         const float2 iris = s * float2(1, _IrisRect.z / max(_IrisRect.w, 1e-4));
         const half radius = length(iris);
         const half inner = 1 - smoothstep(0.447h, 0.475h + pixel, radius);
-        const half sky = smoothstep(-0.19h, 0.27h, iris.y + 0.18h * iris.x);
-        const half3 depth = lerp(half3(0.10h, 0.16h, 0.26h), half3(0.24h, 0.38h, 0.56h), sky);
-        half3 glass = lerp(albedo, depth, 0.16h + 0.56h * sky);
-        // 反射の位置は頭の向きに揃え、瞳孔と外周は暗く残す。
-        const half arc = iris.y + 0.26h - 0.67h * iris.x * iris.x;
-        const half band = 1 - smoothstep(0.055h, 0.055h + pixel, abs(arc + 0.07h * iris.x));
+        // 虹彩の左右から地色を取り、下側に描き込まれた光の粒を一つの面にまとめる。
+        const half3 left = MTOON_SAMPLE_TEXTURE2D(_MainTex, _IrisRect.xy + _IrisRect.zw * float2(0.24, 0.33)).rgb;
+        const half3 right = MTOON_SAMPLE_TEXTURE2D(_MainTex, _IrisRect.xy + _IrisRect.zw * float2(0.76, 0.33)).rgb;
+        const half3 base = (left + right) * 0.5h * _Color.rgb;
+        const half sky = smoothstep(-0.14h, 0.16h, iris.y - 0.20h * iris.x);
+        const half3 depth = lerp(half3(0.13h, 0.21h, 0.32h), half3(0.30h, 0.45h, 0.61h), sky);
+        const half lit = smoothstep(0.15h, 0.42h, max(albedo.r, max(albedo.g, albedo.b)));
+        half3 glass = lerp(albedo, base, lit * (1 - sky));
+        glass = lerp(glass, depth, 0.18h + 0.59h * sky);
         const half glint = 1 - smoothstep(1 - pixel * 5, 1 + pixel * 5,
-            abs(iris.x + 0.16h) * 5.0h + abs(iris.y + 0.23h - iris.x * 0.28h) * 8.0h);
-        const half3 reflection = half3(0.12h, 0.31h, 0.38h) * band + half3(0.32h, 0.46h, 0.54h) * glint;
-        glass += (1 - glass) * reflection * smoothstep(0.12h, 0.23h, radius);
+            abs(iris.x + 0.21h) * 6.0h + abs(iris.y + 0.23h - iris.x * 0.28h) * 10.0h);
+        glass += (1 - glass) * half3(0.32h, 0.46h, 0.54h) * glint;
         glass = lerp(half3(0.055h, 0.079h, 0.13h), glass, inner);
         albedo = lerp(albedo, glass, _IrisLuster);
     }

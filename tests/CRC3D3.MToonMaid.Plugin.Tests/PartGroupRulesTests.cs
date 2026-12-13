@@ -23,6 +23,52 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Theory]
+        [InlineData("hairF", 0.7f)]
+        [InlineData("hairS", 0.52f)]
+        [InlineData("hairS_2", 0.52f)]
+        [InlineData("hairT", 0.52f)]
+        [InlineData("hairT_2", 0.52f)]
+        [InlineData("hairR", 0.52f)]
+        [InlineData("hairAho", 1f)]
+        [InlineData("head", 1f)]
+        [InlineData(null, 1f)]
+        public void 髪の部位ごとに輪郭線の太さを調整する(string category, float expected)
+        {
+            Assert.Equal(expected, PartGroupRules.HairLineScale(category));
+        }
+
+        [Theory]
+        [InlineData("wear", true)]
+        [InlineData("skirt", true)]
+        [InlineData("onepiece", true)]
+        [InlineData("shirt", true)]
+        [InlineData("jacket", true)]
+        [InlineData("vest", true)]
+        [InlineData("glove", true)]
+        [InlineData("accHead", true)]
+        [InlineData("accHat", false)]
+        [InlineData("shoes", false)]
+        [InlineData("stkg", true)]
+        [InlineData("body", false)]
+        [InlineData("hairF", false)]
+        [InlineData(null, false)]
+        public void 布の陰影は服のスロットだけに使う(string category, bool expected)
+        {
+            Assert.Equal(expected, PartGroupRules.UsesClothShading(category));
+        }
+
+        [Theory]
+        [InlineData(PartGroup.Skin, "crc_skin", true)]
+        [InlineData(PartGroup.Skin, "crc_body001_moza", false)]
+        [InlineData(PartGroup.Skin, null, false)]
+        [InlineData(PartGroup.Face, "crc2_face001_skin", false)]
+        [InlineData(PartGroup.Costume, "crc_skin", false)]
+        public void 肌の塗りを整える対象は体の肌だけ(PartGroup group, string materialName, bool expected)
+        {
+            Assert.Equal(expected, PartGroupRules.UsesSkinShading(group, materialName));
+        }
+
+        [Theory]
         [InlineData(PartGroup.Face, true)]
         [InlineData(PartGroup.Skin, false)]
         [InlineData(PartGroup.Hair, false)]

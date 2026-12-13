@@ -37,16 +37,20 @@ Varyings MToonVertex(const Attributes v)
             const float3 normalWS = MToon_TransformObjectToWorldNormal(v.normalOS);
             const float2 normalVS = mul((float3x3)GetWorldToViewMatrix(), normalWS).xy;
             const float2 direction = normalVS * rsqrt(max(dot(normalVS, normalVS), 0.12));
-            const float pressure = dot(direction, float2(0.61, -0.79));
+            const float ink = max(_HairFlatness * _CelTone, max(_CelFaceDetails, _CelCloth));
+            const float pressure = lerp(dot(direction, float2(0.61, -0.79)), -direction.y, ink);
             output.outlineLight = saturate(-pressure);
+            const float taper = 0.85 * smoothstep(-0.14, 0.90, pressure) - 0.57;
+            const float weight = 1 + _OutlineAccent * lerp(0.45 * pressure, taper, ink);
+            const float hairScale = lerp(1, _CelHairLineScale, _HairFlatness * _CelTone);
             const float width = MToon_GetOutlineVertex_OutlineWidth(output.uv)
-                * MToon_GetOutlineVertex_CappedDepth(surface.positionCS.w) * (1 + 0.45 * pressure * _OutlineAccent);
+                * MToon_GetOutlineVertex_CappedDepth(surface.positionCS.w) * weight * hairScale;
             const float2 shift = mul((float3x3)GetViewToHClipMatrix(), float3(direction, 0)).xy * width;
             // 首に隠れるあごの裏面を手前に寄せる。顔の前方にある唇は除く。
             const float3 toCenter = _FaceHalfCenter.xyz - surface.positionWS.xyz;
             const float underChin = dot(toCenter, _FaceHalfUp.xyz + _FaceHalfForward.xyz);
             const float chin = smoothstep(0.03, 0.07, underChin) * saturate(-dot(normalWS, _FaceHalfUp.xyz));
-            const float bias = clamp(width * 5, 0, 0.006) * chin * _OutlineAccent;
+            const float bias = _FaceHalfShadow > 0.5 ? clamp(width * 5, 0, 0.006) * chin * _OutlineAccent : 0;
             float4 stroke = surface.positionCS + mul(GetViewToHClipMatrix(), float4(0, 0, bias, 0));
             const float scale = 1 + (stroke.w - surface.positionCS.w) / max(surface.positionCS.w, 1e-5);
             stroke.xy = (surface.positionCS.xy + shift) * scale;

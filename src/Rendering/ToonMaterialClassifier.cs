@@ -8,16 +8,18 @@ namespace CRC3D3.MToonMaid.Plugin
         public string MaterialName { get; }
         public string[] Keywords { get; }
         public float SrcBlend { get; }
+        public float DstBlend { get; }
         public float ZWrite { get; }
         public int RenderQueue { get; }
 
         public GameMaterialInfo(string shaderName, string materialName, string[] keywords,
-            float srcBlend, float zWrite, int renderQueue)
+            float srcBlend, float zWrite, int renderQueue, float dstBlend = 0f)
         {
             ShaderName = shaderName;
             MaterialName = materialName;
             Keywords = keywords ?? Array.Empty<string>();
             SrcBlend = srcBlend;
+            DstBlend = dstBlend;
             ZWrite = zWrite;
             RenderQueue = renderQueue;
         }
@@ -25,10 +27,24 @@ namespace CRC3D3.MToonMaid.Plugin
 
     public static class ToonMaterialClassifier
     {
-        public static bool IsTarget(GameMaterialInfo m)
+        public static bool IsTarget(GameMaterialInfo m, string slotCategory = null, float celTone = 0f)
         {
-            return (m.ShaderName == MToonProps.GameShaderName || HasOutline(m))
-                && m.SrcBlend == 1f && m.ZWrite == 1f;
+            if (m.ShaderName != MToonProps.GameShaderName && !HasOutline(m))
+                return false;
+            if (m.SrcBlend == 1f && m.ZWrite == 1f)
+                return true;
+            return slotCategory == "stkg" && celTone > 0f && m.RenderQueue > 2500
+                && AlphaMode(m) == MToonProps.AlphaModeBlend;
+        }
+
+        public static int AlphaMode(GameMaterialInfo m)
+        {
+            if (IsCutout(m))
+                return MToonProps.AlphaModeCutout;
+            if (m.ZWrite == 0f && m.SrcBlend == MToonRenderState.BlendSrcAlpha
+                && m.DstBlend == MToonRenderState.BlendOneMinusSrcAlpha)
+                return MToonProps.AlphaModeBlend;
+            return MToonProps.AlphaModeOpaque;
         }
 
         public static bool HasOutline(GameMaterialInfo m) => m.ShaderName == MToonProps.GameOutlineShaderName;

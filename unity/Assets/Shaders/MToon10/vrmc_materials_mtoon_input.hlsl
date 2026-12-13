@@ -57,7 +57,12 @@ half _ShadowRateToonV;
 half _ShadowRateShift;
 half _ShadeStrength;
 half _HairFlatness;
+half _CelHairLineScale;
 half _CelTone;
+half _CelFaceDetails;
+half _CelCloth;
+half _CelHeadFrill;
+half _CelSkin;
 half _UseToonRamp;
 half _FlatShadowRamp;
 half _FaceHalfShadow;
@@ -84,6 +89,7 @@ half _RimFresnelPower;
 half _RimLift;
 half _RimLightingMix;
 half _OutlineWidth;
+half _OutlineWidthMode;
 half _OutlineLightingMix;
 half _OutlineAccent;
 half _OutlineNearDistance;
@@ -150,6 +156,8 @@ half _CrcOutlineGameWidth;
 float _CrcOutlineWidth;
 half _UseOutlineNormalUV;
 CBUFFER_END
+
+static const float CrcCel_ClothId = 255.0;
 
 
 

@@ -97,10 +97,25 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Fact]
+        public void 靴下の生地は透明度を残して深度を書き込まない()
+        {
+            var info = new GameMaterialInfo("MyURP/MyURPShader", "stkg_1", null, 5, 0, 3062, 10);
+            var state = MToonRenderState.Resolve(ToonMaterialClassifier.AlphaMode(info),
+                CullSide.Back, MToonProps.OutlineModeNone, false);
+            Assert.Equal("Transparent", state.renderType);
+            Assert.Equal(5, state.srcBlend);
+            Assert.Equal(10, state.dstBlend);
+            Assert.Equal(0, state.zWrite);
+            Assert.Equal(0, state.alphaToMask);
+            Assert.Contains(MToonProps.KeywordAlphaBlend, state.enabledKeywords);
+            Assert.DoesNotContain(MToonProps.KeywordAlphaTest, state.enabledKeywords);
+        }
+
+        [Fact]
         public void 未対応のアルファモードは例外()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                MToonRenderState.Resolve(2, CullSide.Back, MToonProps.OutlineModeNone, false));
+                MToonRenderState.Resolve(3, CullSide.Back, MToonProps.OutlineModeNone, false));
         }
     }
 }

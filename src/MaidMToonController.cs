@@ -30,6 +30,8 @@ namespace CRC3D3.MToonMaid.Plugin
         private readonly List<Material> _faceMaterials = new List<Material>();
         private readonly FaceShadowApplier _faceShadow = new FaceShadowApplier();
         private readonly List<Renderer> _headRenderers = new List<Renderer>();
+        internal readonly List<(Renderer renderer, bool headAccessory)> SilhouetteRenderers = new List<(Renderer, bool)>();
+        internal bool NeedsHairSilhouette { get; private set; }
         private readonly List<Material> _faceShadowMaterials = new List<Material>();
         private HairShadowRenderer _hairShadow;
         private int _hairShadowRetryFrame;
@@ -100,7 +102,11 @@ namespace CRC3D3.MToonMaid.Plugin
         public void ApplyGroup(PartGroup group, GroupSettings settings)
         {
             if (PartGroupRules.UsesFaceHalfShadow(group) && !settings.faceHalfShadow)
-                ClearFaceHalfShadow();
+            {
+                CollectFaceMaterials();
+                foreach (var material in _faceMaterials)
+                    ClearHeadFrame(material);
+            }
             if (PartGroupRules.UsesRendererShadow(group))
                 _faceShadow.ApplySettings(settings);
             if (PartGroupRules.UsesHairShadow(group))
@@ -119,7 +125,7 @@ namespace CRC3D3.MToonMaid.Plugin
 
         public void RestoreAll()
         {
-            ClearFaceHalfShadow();
+            ClearHeadFrame();
             ReleaseHairShadow();
             _faceShadow.RestoreAll();
             _eyeGloss?.RestoreAll();
@@ -149,7 +155,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public void ReleaseForRemovedMaid()
         {
             _sclera.Clear();
-            ClearFaceHalfShadow();
+            ClearHeadFrame();
             ReleaseHairShadow();
             _faceShadow.RestoreAll();
             try
@@ -190,6 +196,8 @@ namespace CRC3D3.MToonMaid.Plugin
             _eyeGloss?.Forget();
             _sclera.Forget();
             _headRenderers.Clear();
+            SilhouetteRenderers.Clear();
+            NeedsHairSilhouette = false;
             _faceShadowMaterials.Clear();
             _faceMaterials.Clear();
             _entries.Clear();
@@ -209,8 +217,8 @@ namespace CRC3D3.MToonMaid.Plugin
             if (entry.material != null && entry.material.shader == _converter.MToonShader
                 && EyeMaterialRules.IsScleraMaterialName(entry.material.name))
                 entry.material.SetVector(MToonProps.ScleraRect, Vector4.zero);
-            if (PartGroupRules.UsesFaceHalfShadow(entry.backup.group))
-                ClearFaceHalfShadow(entry.material);
+            if (UsesHeadFrame(entry.backup.group))
+                ClearHeadFrame(entry.material);
             if (PartGroupRules.UsesRendererShadow(entry.backup.group))
                 FaceShadowApplier.ClearMaterial(entry.material);
             if (PartGroupRules.UsesHairShadow(entry.backup.group))
@@ -223,45 +231,72 @@ namespace CRC3D3.MToonMaid.Plugin
             GameShaderBackup.Replace(entry.skin, entry.materialIndex, _converter.MToonShader, entry.backup.shader);
         }
 
-        /// <summary>描画直前に顔の中心と頭の向きを書く。無効時や顔が無いときはゼロに戻す。</summary>
-        public void UpdateFaceHalfShadow(GroupSettings face)
+        private static bool UsesHeadFrame(PartGroup group)
+            => group == PartGroup.Hair || PartGroupRules.UsesFaceHalfShadow(group);
+
+        public void UpdateHeadFrame(GroupSettings face)
         {
             var body = _maid != null ? _maid.body0 : null;
             var head = body != null ? body.trsHead : null;
-            var renderer = face.faceHalfShadow ? HeadFrame.FindHeadRenderer(body) : null;
+            var renderer = HeadFrame.FindHeadRenderer(body);
             var bounds = renderer != null ? HeadFrame.MeshBounds(renderer) : null;
             if (head == null || !bounds.HasValue || !_maid.Visible || _maid.IsBusy)
             {
-                ClearFaceHalfShadow();
+                ClearHeadFrame();
                 return;
             }
-            CollectFaceMaterials();
-            var center = HeadFrame.Center(renderer, bounds.Value);
+            Vector4 center = HeadFrame.Center(renderer, bounds.Value);
+            // w は髪の光の幅と長さの基準になる頭の半幅（ワールド座標）。
+            center.w = bounds.Value.extents.x * Mathf.Abs(HeadFrame.BoundsSpace(renderer).lossyScale.x);
             var forward = HeadFrame.FaceForward(head);
             var up = HeadFrame.HeadTop(head);
-            if (_faceMaterials.Count == 0)
-                return;
-            // 影色をそのまま掛ける濃さは採らない。ゲームの顔と体の影は影色へ 1〜2 割しか寄らず、顔だけが 5〜10 倍濃くなる
-            var strength = FaceHalfShadowParams.LinkedFrontShadowStrength(face.faceFrontShadowStrength,
-                HairShadowLightSource.ReadShadowStrength(_faceMaterials[0]));
-            foreach (var material in _faceMaterials)
+            NeedsHairSilhouette = false;
+            float? strength = null;
+            foreach (var entry in _entries.Values)
             {
+                var material = entry.material;
+                if (material == null || material.shader != _converter.MToonShader)
+                    continue;
+                if (!UsesHeadFrame(entry.backup.group))
+                {
+                    if (!NeedsHairSilhouette && !entry.backup.hadOutline && material.GetFloat(MToonProps.CelCloth) > 0
+                        && material.GetFloat(MToonProps.OutlineAccent) > 0)
+                        NeedsHairSilhouette = true;
+                    continue;
+                }
+                if (PartGroupRules.UsesFaceHalfShadow(entry.backup.group))
+                {
+                    if (face == null || !face.faceHalfShadow)
+                    {
+                        ClearHeadFrame(material);
+                        continue;
+                    }
+                    strength ??= FaceHalfShadowParams.LinkedFrontShadowStrength(face.faceFrontShadowStrength,
+                        HairShadowLightSource.ReadShadowStrength(material));
+                    material.SetFloat(FaceFrontShadowStrengthId, strength.Value);
+                }
+                else if (!NeedsHairSilhouette && material.GetFloat(MToonProps.CelTone) > 0
+                    && material.GetFloat(MToonProps.HairFlatness) > 0)
+                {
+                    NeedsHairSilhouette = true;
+                }
                 material.SetVector(FaceHalfCenterId, center);
                 material.SetVector(FaceHalfForwardId, forward);
                 material.SetVector(FaceHalfUpId, up);
-                material.SetFloat(FaceFrontShadowStrengthId, strength);
             }
         }
 
-        /// <summary>管理中の顔のマテリアルから半面切り替えの影の中心と向きを消す。</summary>
-        public void ClearFaceHalfShadow()
+        public void ClearHeadFrame()
         {
-            CollectFaceMaterials();
-            foreach (var material in _faceMaterials)
-                ClearFaceHalfShadow(material);
+            NeedsHairSilhouette = false;
+            foreach (var entry in _entries.Values)
+            {
+                if (UsesHeadFrame(entry.backup.group) && entry.material != null && entry.material.shader == _converter.MToonShader)
+                    ClearHeadFrame(entry.material);
+            }
         }
 
-        private static void ClearFaceHalfShadow(Material material)
+        private static void ClearHeadFrame(Material material)
         {
             if (material == null)
                 return;
@@ -379,8 +414,8 @@ namespace CRC3D3.MToonMaid.Plugin
             var inherited = new MaterialBackup();
             inherited.CopyFrom(_entries[previous].backup);
             var entry = new Entry { material = material, skin = skin, materialIndex = index, backup = inherited };
-            if (PartGroupRules.UsesFaceHalfShadow(inherited.group))
-                ClearFaceHalfShadow(material);
+            if (UsesHeadFrame(inherited.group))
+                ClearHeadFrame(material);
             if (PartGroupRules.UsesHairShadow(inherited.group))
                 HairShadowRenderer.Clear(material);
             if (PartGroupRules.UsesRendererShadow(inherited.group))
@@ -394,6 +429,7 @@ namespace CRC3D3.MToonMaid.Plugin
             RemoveDestroyed();
             _seen.Clear();
             _headRenderers.Clear();
+            SilhouetteRenderers.Clear();
             _faceShadowMaterials.Clear();
             GroupSettings headSettings = null;
             CharacterSlots.CollectSkins(_maid.body0, _skins);
@@ -412,6 +448,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 {
                     if (renderer == null)
                         continue;
+                    SilhouetteRenderers.Add((renderer, skin.Category == "accHead"));
                     renderer.GetSharedMaterials(_materials);
                     for (var index = 0; index < _materials.Count; index++)
                     {
@@ -479,8 +516,8 @@ namespace CRC3D3.MToonMaid.Plugin
                 // 控えを外すだけにするのは採らない。再変換の失敗ではゲームの戻し先が MToon のまま残り、ゲームの RestoreShader で戻せない MToon になる
                 if (_entries.TryGetValue(material.GetInstanceID(), out var entry))
                 {
-                    if (PartGroupRules.UsesFaceHalfShadow(entry.backup.group))
-                        ClearFaceHalfShadow(material);
+                    if (UsesHeadFrame(entry.backup.group))
+                        ClearHeadFrame(material);
                     if (PartGroupRules.UsesRendererShadow(entry.backup.group))
                         FaceShadowApplier.ClearMaterial(material);
                     if (PartGroupRules.UsesHairShadow(entry.backup.group))
@@ -501,7 +538,7 @@ namespace CRC3D3.MToonMaid.Plugin
             var id = material.GetInstanceID();
             if (!_entries.TryGetValue(id, out var entry))
                 entry = TryAdoptCopy(material, skin, rendererId, index);
-            if (!active)
+            if (!active || (entry?.backup.alphaMode == MToonProps.AlphaModeBlend && settings.celTone <= 0f))
             {
                 if (entry != null)
                 {
@@ -515,7 +552,7 @@ namespace CRC3D3.MToonMaid.Plugin
             {
                 entry.skin = skin;
                 entry.materialIndex = index;
-                if (material.shader != _converter.MToonShader && MaterialConverter.IsTarget(material))
+                if (material.shader != _converter.MToonShader && MaterialConverter.IsTarget(material, skin.Category, settings.celTone))
                 {
                     _converter.Reconvert(material, entry.backup, settings);
                 }
@@ -527,9 +564,9 @@ namespace CRC3D3.MToonMaid.Plugin
                     _warn("控えに無い MToon のマテリアルがあります（OFF で戻せません）: " + material.name);
                 return;
             }
-            if (!MaterialConverter.IsTarget(material))
+            if (!MaterialConverter.IsTarget(material, skin.Category, settings.celTone))
                 return;
-            var backup = _converter.Convert(material, group, settings);
+            var backup = _converter.Convert(material, group, settings, skin.Category);
             _entries.Add(id, new Entry { material = material, skin = skin, materialIndex = index, backup = backup });
         }
 
