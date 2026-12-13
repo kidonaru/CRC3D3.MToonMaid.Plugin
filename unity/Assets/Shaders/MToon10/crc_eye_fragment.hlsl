@@ -158,6 +158,7 @@ half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 hi
         reflectionTint *= weight;
     }
 
+    const half3 irisColor = albedo;
     const half upperEdge = 1 - _UpperShadowHeight;
     const half upperMask = smoothstep(upperEdge, upperEdge + max(_UpperShadowSoftness * _UpperShadowHeight, 1e-4), n.y) * _UpperShadow;
     albedo = lerp(albedo, albedo * CrcEye_Tint(_UpperShadowColor.rgb, hue, shadow, shadowTint), upperMask);
@@ -176,6 +177,14 @@ half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 hi
         half3 glass = lerp(albedo, base, lit * (1 - sky));
         const half3 shade = CrcEye_Tint(depth, hue, shadow * lerp(0.5h, 1, sky), shadowTint);
         glass = lerp(glass, shade, 0.18h + 0.59h * sky);
+        if (_UseIrisHsv > 0)
+        {
+            // 下側の地色を残し、テクスチャに描かれた白い反射や黒い瞳孔は強めない。
+            half3 local = RgbToHsv(saturate(irisColor));
+            const half chroma = local.y * local.z;
+            local.y = max(local.y, hsv.y);
+            glass = lerp(glass, HsvToRgb(local), chroma * (1 - sky));
+        }
         const half glint = 1 - smoothstep(1 - pixel * 5, 1 + pixel * 5,
             abs(iris.x + 0.21h) * 6.0h + abs(iris.y + 0.23h - iris.x * 0.28h) * 10.0h);
         glass += (1 - glass) * CrcEye_Tint(half3(0.32h, 0.46h, 0.54h), hue, reflection * 0.54h, reflectionTint) * glint;
