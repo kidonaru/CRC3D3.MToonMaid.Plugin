@@ -85,7 +85,9 @@ half3 CrcCel_Skin(half3 source, const MToonInput input, half3 lightDir)
     const half fold = smoothstep(0.066h - border, 0.066h + border, shade);
     const half3 delta = abs(diff);
     const half mask = 1 - smoothstep(0.16h, 0.32h, max(delta.r, max(delta.g, delta.b)));
-    const half3 skin = lerp(source, pigment, mask * lerp(0.78h, 0.29h, fold));
+    const half brightness = dot(pigment - source, half3(0.299h, 0.587h, 0.114h));
+    const half weight = lerp(0.78h, 0.29h, fold) * (1 - 0.5h * smoothstep(0, 0.025h, -brightness));
+    const half3 skin = source + lerp(brightness.xxx, pigment - source, 0.25h) * mask * weight;
 
     // crc_skin の描き込みに合わせ、肩の光は前面・背面・上腕のUVをまたいでつなぐ。
     const float2 p = float2(abs(uv.x - 0.5), uv.y);
@@ -262,11 +264,12 @@ half3 CrcCel_FaceDetails(half3 skin, float2 uv, half3 viewDir)
 {
     // face001 の顔 UV 上で、鼻筋を横の肌でならし、鼻先だけを残す。
     const float2 nose = uv - float2(0.501, 0.348);
-    const float2 pixel = max(fwidth(uv), 1e-5);
     const half3 cheek = MTOON_SAMPLE_TEXTURE2D(_MainTex, float2(0.535, uv.y)).rgb * _Color.rgb;
     skin = lerp(skin, cheek, 1 - smoothstep(0.027, 0.047, length(nose)));
     const float2 tip = nose * float2(1, 0.26);
-    const half mark = 1 - smoothstep(0.0007, 0.0007 + pixel.x, length(tip));
+    const float pixel = max(fwidth(uv.x), 1e-5);
+    const float radius = min(0.0007 + 0.5 * pixel, 0.002);
+    const half mark = (1 - smoothstep(radius - 0.5 * pixel, radius + 0.5 * pixel, length(tip))) * saturate(2 * radius / pixel);
     const half front = MToon_IsFaceHalfShadowOn() ? smoothstep(0.71h, 0.86h, dot(_FaceHalfForward.xyz, viewDir)) : 1;
     return lerp(skin, _OutlineColor.rgb, mark * front);
 }
