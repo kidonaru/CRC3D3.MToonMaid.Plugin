@@ -268,17 +268,7 @@ half3 CrcCel_FaceDetails(half3 skin, float2 uv, half3 viewDir)
     const float2 tip = nose * float2(1, 0.26);
     const half mark = 1 - smoothstep(0.0007, 0.0007 + pixel.x, length(tip));
     const half front = MToon_IsFaceHalfShadowOn() ? smoothstep(0.71h, 0.86h, dot(_FaceHalfForward.xyz, viewDir)) : 1;
-    skin = lerp(skin, _OutlineColor.rgb, mark * front);
-
-    // 頬の斜線は顔の曲面に沿わせ、遠景では画素幅に合わせて薄くする。
-    const float2 p = float2(abs(uv.x - 0.5) - 0.165, uv.y - 0.362);
-    const float stroke = (uv.x - 0.23 * p.y) * 91;
-    const float taper = frac(floor(stroke) * 0.618) - 0.5;
-    const float d = abs(frac(stroke) - 0.5);
-    const float width = max(pixel.x * 91, 0.04);
-    const half hatch = saturate((0.048 - d) / width + 0.5) * saturate(0.096 / width);
-    const half blush = 1 - smoothstep(0.75, 1.1, length(p * float2(19, 29 + 10 * taper)));
-    return skin * (1 - half3(0.10h, 0.23h, 0.22h) * blush * hatch);
+    return lerp(skin, _OutlineColor.rgb, mark * front);
 }
 
 half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
