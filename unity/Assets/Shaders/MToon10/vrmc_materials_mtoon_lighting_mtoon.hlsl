@@ -83,7 +83,7 @@ inline void MToon_PrefetchTextures(inout MToonInput input)
     if (_CelTone * _HairFlatness > 0)
     {
         input.hiTexColor = lerp(input.hiTexColor, CrcCel_HairBrush(input.uv, uvDx, uvDy),
-            smoothstep(0, 0.7h, _CelTone * _HairFlatness));
+            smoothstep(0, 0.7h, _CelTone * _HairFlatness) * _CelHairBrush);
     }
 }
 
@@ -532,7 +532,8 @@ inline half3 GetMToonLighting_Rim(const UnityLighting unityLight, const MToonInp
         const half facing = smoothstep(0.22h, 0.64h, -light);
         const half3 bounce = facing * half3(0.75h, 0.96h, 1.15h) * 0.55h * glint;
         const half3 edge = CrcCel_HairEdge(input, unityLight.directLightDirection);
-        intensity = lerp(rim, max(key + bounce, edge), smoothstep(0, 0.74h, _CelTone * _HairFlatness));
+        // 影側の 0～1 は光沢のマスクに適用済み。1 を超えた分だけ反射光を強める。
+        intensity = lerp(rim, max(key * _CelHairKey + bounce * max(1, _CelHairBounce), edge * _CelHairEdge), smoothstep(0, 0.74h, _CelTone * _HairFlatness));
     }
     const half3 parametricRimFactor = intensity * _RimColor.rgb;
     const half3 matcapFactor = GetMToonLighting_Rim_Matcap(input);

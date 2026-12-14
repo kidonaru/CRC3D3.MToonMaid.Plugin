@@ -69,10 +69,57 @@ namespace CRC3D3.MToonMaid.Plugin
             m.SetFloat(MToonProps.CelCloth, cloth);
             m.SetFloat(MToonProps.CelHeadFrill, backup.slotCategory == "accHead" ? cloth : 0f);
             m.SetFloat(MToonProps.CelSkin, skin);
+            m.SetFloat(MToonProps.CelColorTone, Mathf.Clamp01(settings.celColorTone));
+            m.SetFloat(MToonProps.CelIndoor, Mathf.Clamp01(settings.celIndoor));
+            if (skin > 0f)
+            {
+                m.SetFloat(MToonProps.CelSkinFlat, Mathf.Clamp01(settings.celSkinFlat));
+                m.SetFloat(MToonProps.CelSkinDetail, Mathf.Clamp01(settings.celSkinDetail));
+                m.SetFloat(MToonProps.CelSkinEdge, Mathf.Clamp(settings.celSkinEdge, 0f, 2f));
+                m.SetFloat(MToonProps.CelHandEdge, Mathf.Clamp(settings.celHandEdge, 0f, 2f));
+                m.SetFloat(MToonProps.CelNail, Mathf.Clamp(settings.celNail, 0f, 2f));
+                m.SetFloat(MToonProps.CelBlush, Mathf.Clamp(settings.celBlush, 0f, 2f));
+                m.SetFloat(MToonProps.CelShoulderBlush, Mathf.Clamp(settings.celShoulderBlush, 0f, 2f));
+                m.SetFloat(MToonProps.CelScapulaBlush, Mathf.Clamp(settings.celScapulaBlush, 0f, 2f));
+                m.SetFloat(MToonProps.CelUpperArmBlush, Mathf.Clamp(settings.celUpperArmBlush, 0f, 2f));
+                m.SetFloat(MToonProps.CelElbowBlush, Mathf.Clamp(settings.celElbowBlush, 0f, 2f));
+                m.SetFloat(MToonProps.CelForearmBlush, Mathf.Clamp(settings.celForearmBlush, 0f, 2f));
+                m.SetFloat(MToonProps.CelThighBlush, Mathf.Clamp(settings.celThighBlush, 0f, 2f));
+                m.SetFloat(MToonProps.CelKneeBlush, Mathf.Clamp(settings.celKneeBlush, 0f, 2f));
+            }
+            if (cloth > 0f)
+            {
+                m.SetFloat(MToonProps.CelClothFilter, Mathf.Clamp01(settings.celClothFilter));
+                m.SetFloat(MToonProps.CelClothDark, Mathf.Clamp01(settings.celClothDark));
+                m.SetFloat(MToonProps.CelClothPale, Mathf.Clamp01(settings.celClothPale));
+                m.SetFloat(MToonProps.CelFrill, Mathf.Clamp01(settings.celFrill));
+                m.SetFloat(MToonProps.CelClothFold, Mathf.Clamp01(settings.celClothFold));
+                m.SetFloat(MToonProps.CelClothSeam, Mathf.Clamp(settings.celClothSeam, 0f, 2f));
+                m.SetFloat(MToonProps.CelClothEdge, Mathf.Clamp(settings.celClothEdge, 0f, 2f));
+                m.SetFloat(MToonProps.CelSheerProtect, Mathf.Clamp01(settings.celSheerProtect));
+                m.SetFloat(MToonProps.CelSock, backup.slotCategory == "stkg" ? 1f : 0f);
+                m.SetFloat(MToonProps.CelSockDark, Mathf.Clamp01(settings.celSockDark));
+                m.SetFloat(MToonProps.CelSockLeg, Mathf.Clamp01(settings.celSockLeg));
+            }
+            if (backup.group == PartGroup.Face)
+            {
+                m.SetFloat(MToonProps.CelNoseFlat, Mathf.Clamp01(settings.celNoseFlat));
+                m.SetFloat(MToonProps.CelNoseTip, Mathf.Clamp01(settings.celNoseTip));
+                m.SetFloat(MToonProps.CelFaceEdge, Mathf.Clamp(settings.celFaceEdge, 0f, 2f));
+                m.SetFloat(MToonProps.CelFaceShadow, Mathf.Clamp01(settings.celFaceShadow));
+            }
             if (backup.group == PartGroup.Hair)
             {
-                m.SetFloat(MToonProps.CelHairLineScale, PartGroupRules.HairLineScale(backup.slotCategory));
-                m.SetFloat(MToonProps.CelBackHair, backup.slotCategory == "hairR" ? 1f : 0f);
+                m.SetFloat(MToonProps.CelHairTint, Mathf.Clamp01(settings.celHairTint));
+                m.SetFloat(MToonProps.CelHairStroke, Mathf.Clamp(settings.celHairStroke, 0f, 2f));
+                m.SetFloat(MToonProps.CelHairDetail, Mathf.Clamp(settings.celHairDetail, 0f, 2f));
+                m.SetFloat(MToonProps.CelHairShine, Mathf.Clamp(settings.celHairShine, 0f, 2f));
+                m.SetFloat(MToonProps.CelHairBrush, Mathf.Clamp01(settings.celHairBrush));
+                m.SetFloat(MToonProps.CelHairKey, Mathf.Clamp(settings.celHairKey, 0f, 2f));
+                m.SetFloat(MToonProps.CelHairBounce, Mathf.Clamp(settings.celHairBounce, 0f, 2f));
+                m.SetFloat(MToonProps.CelHairEdge, Mathf.Clamp(settings.celHairEdge, 0f, 2f));
+                m.SetFloat(MToonProps.CelHairLineScale, Mathf.Lerp(1f, PartGroupRules.HairLineScale(backup.slotCategory), settings.celHairLine));
+                m.SetFloat(MToonProps.CelBackHair, backup.slotCategory == "hairR" ? Mathf.Clamp01(settings.celHairFade) : 0f);
                 var sideHair = backup.slotCategory == "hairF" || backup.slotCategory == "hairS" || backup.slotCategory == "hairS_2";
                 m.SetFloat(MToonProps.CelSideHair, sideHair ? 1f : 0f);
                 m.SetFloat(MToonProps.HiRateScale, flatHair && settings.hairFlatness > 0f && celTone > 0f ? 1.33f : 1f);
@@ -93,11 +140,13 @@ namespace CRC3D3.MToonMaid.Plugin
             var properties = backup.properties;
             // 布や肌に描かれた陰影と照明の影が重なるのを抑える。
             var opaqueSock = backup.slotCategory == "stkg" && backup.alphaMode == MToonProps.AlphaModeOpaque;
-            var clothShift = opaqueSock ? 0.60f : 0.15f;
-            properties.Write(material, MToonProps.ShadingShiftFactor, settings.shadingShift + clothShift * cloth + 0.293f * skin);
-            properties.Write(material, MToonProps.ShadingToonyFactor, settings.shadingToony * (1f - 0.065f * skin));
+            var clothShift = opaqueSock ? Mathf.Lerp(0.15f, 0.60f, settings.celSockOpaque) : 0.15f;
+            var shift = (clothShift * cloth + 0.293f * skin) * Mathf.Clamp(settings.celShadowShift, 0f, 2f);
+            properties.Write(material, MToonProps.ShadingShiftFactor, settings.shadingShift + shift);
+            properties.Write(material, MToonProps.ShadingToonyFactor, settings.shadingToony * (1f - 0.065f * skin * Mathf.Clamp(settings.celSkinSoft, 0f, 2f)));
             var shadeStrength = ShadowRateParams.ClampShadeStrength(settings.shadeStrength);
-            properties.Write(material, MToonProps.ShadeStrength, shadeStrength * (1f - 0.22f * cloth - 0.213f * skin));
+            var fade = (0.22f * cloth + 0.213f * skin) * Mathf.Clamp(settings.celShadowFade, 0f, 2f);
+            properties.Write(material, MToonProps.ShadeStrength, shadeStrength * (1f - fade));
             var shadeColor = ToColor(settings.shadeColor);
             var neutral = celTone * (1f - redness);
             var costume = backup.group == PartGroup.Costume;
@@ -128,7 +177,8 @@ namespace CRC3D3.MToonMaid.Plugin
                     OutlineParams.GameWidth((float)capturedGameWidth, settings.outlineGameWidthScale));
             }
             properties.Write(material, MToonProps.OutlineWidthMode, outlineMode);
-            properties.Write(material, MToonProps.OutlineWidth, settings.outlineWidth * (1f + 0.9f * cloth + 0.111f * skin));
+            var boost = (0.9f * cloth + 0.111f * skin) * Mathf.Clamp(settings.celOutlineBoost, 0f, 2f);
+            properties.Write(material, MToonProps.OutlineWidth, settings.outlineWidth * (1f + boost));
             properties.Write(material, MToonProps.OutlineNearDistance, settings.outlineNearDistance);
             m.SetFloat(MToonProps.OutlineAccent, useGameWidth || !settings.outlineEnabled ? 0f : Mathf.Clamp01(settings.outlineAccent));
             properties.Write(material, MToonProps.OutlineLightingMix, settings.outlineLightingMix);

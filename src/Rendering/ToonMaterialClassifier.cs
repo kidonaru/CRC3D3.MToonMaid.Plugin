@@ -33,7 +33,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 return false;
             if (m.SrcBlend == 1f && m.ZWrite == 1f)
                 return true;
-            return slotCategory == "stkg" && celTone > 0f && m.RenderQueue > 2500
+            return PartGroupRules.UsesSheerClothShading(slotCategory) && celTone > 0f && m.RenderQueue > 2500
                 && AlphaMode(m) == MToonProps.AlphaModeBlend;
         }
 

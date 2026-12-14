@@ -64,6 +64,50 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             g.hairFlatness = 0.8f;
             g.celTone = 0.7f;
             g.celRedness = 0.4f;
+            g.celColorTone = 0.4f;
+            g.celIndoor = 0.4f;
+            g.celShadowShift = 0.4f;
+            g.celShadowFade = 0.4f;
+            g.celOutlineBoost = 0.4f;
+            g.celSkinFlat = 0.4f;
+            g.celSkinDetail = 0.4f;
+            g.celSkinSoft = 0.4f;
+            g.celSkinEdge = 0.4f;
+            g.celHandEdge = 0.4f;
+            g.celNail = 0.4f;
+            g.celBlush = 0.4f;
+            g.celShoulderBlush = 0.4f;
+            g.celScapulaBlush = 0.4f;
+            g.celUpperArmBlush = 0.4f;
+            g.celElbowBlush = 0.4f;
+            g.celForearmBlush = 0.4f;
+            g.celThighBlush = 0.4f;
+            g.celKneeBlush = 0.4f;
+            g.celNoseFlat = 0.4f;
+            g.celNoseTip = 0.4f;
+            g.celFaceEdge = 0.4f;
+            g.celFaceShadow = 0.4f;
+            g.celHairTint = 0.4f;
+            g.celHairStroke = 0.4f;
+            g.celHairDetail = 0.4f;
+            g.celHairShine = 0.4f;
+            g.celHairBrush = 0.4f;
+            g.celHairKey = 0.4f;
+            g.celHairBounce = 0.4f;
+            g.celHairEdge = 0.4f;
+            g.celHairLine = 0.4f;
+            g.celHairFade = 0.4f;
+            g.celClothFilter = 0.4f;
+            g.celClothDark = 0.4f;
+            g.celClothPale = 0.4f;
+            g.celFrill = 0.4f;
+            g.celClothFold = 0.4f;
+            g.celClothSeam = 0.4f;
+            g.celClothEdge = 0.4f;
+            g.celSheerProtect = 0.4f;
+            g.celSockDark = 0.4f;
+            g.celSockLeg = 0.4f;
+            g.celSockOpaque = 0.4f;
             g.hairShadow = 0.6f;
             g.hairShadowMode = HairShadowMode.Light;
             g.hairShadowOffsetX = -0.02f;
@@ -566,6 +610,40 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         }
 
         [Fact]
+        public void セル画の詳細を部位ごとにプリセットへ保存して個別に戻せる()
+        {
+            var s = Filled();
+            s.common.celIndoor = 0.45f;
+            s.SetOverride(PartGroup.Skin, GroupSettingKeys.CelKneeBlush, true);
+            s.skin.celKneeBlush = 0f;
+            s.SetOverride(PartGroup.Skin, GroupSettingKeys.CelThighBlush, true);
+            s.skin.celThighBlush = 1.5f;
+            s.SetOverride(PartGroup.Face, GroupSettingKeys.CelNoseTip, true);
+            s.face.celNoseTip = 0.3f;
+            s.SetOverride(PartGroup.Hair, GroupSettingKeys.CelHairStroke, true);
+            s.hair.celHairStroke = 1.6f;
+            s.SetOverride(PartGroup.Costume, GroupSettingKeys.CelSheerProtect, true);
+            s.costume.celSheerProtect = 0.75f;
+            var store = new PresetStore<MaidPreset>(_dir, "プリセット", _warnings.Add);
+            Assert.True(store.Save("詳細", MaidPreset.From(s)));
+
+            var copy = Filled();
+            copy.ApplyPreset(store.Load("詳細"));
+            Assert.Equal(0f, copy.Resolve(PartGroup.Skin).celKneeBlush);
+            Assert.Equal(1.5f, copy.Resolve(PartGroup.Skin).celThighBlush);
+            Assert.Equal(1f, copy.Resolve(PartGroup.Skin).celElbowBlush);
+            Assert.Equal(0.3f, copy.Resolve(PartGroup.Face).celNoseTip);
+            Assert.Equal(1.6f, copy.Resolve(PartGroup.Hair).celHairStroke);
+            Assert.Equal(0.75f, copy.Resolve(PartGroup.Costume).celSheerProtect);
+            copy.ResetGroup(PartGroup.Skin);
+            Assert.Equal(1f, copy.Resolve(PartGroup.Skin).celThighBlush);
+            Assert.Equal(1f, copy.Resolve(PartGroup.Skin).celKneeBlush);
+            Assert.Equal(0.45f, copy.Resolve(PartGroup.Skin).celIndoor);
+            Assert.Equal(1.6f, copy.Resolve(PartGroup.Hair).celHairStroke);
+            Assert.Empty(_warnings);
+        }
+
+        [Fact]
         public void 前髪の影は既定で濃さ1_5固定右へ4mmずらし()
         {
             Assert.Contains(GroupSettingKeys.HairShadow, GroupSettingKeys.All);
@@ -576,7 +654,6 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             Assert.DoesNotContain("hairShadowYaw", GroupSettingKeys.All);
             Assert.Contains(GroupSettingKeys.HairShadowResolution, GroupSettingKeys.All);
             Assert.Contains(GroupSettingKeys.HairShadowSoftness, GroupSettingKeys.All);
-            Assert.Equal(37, GroupSettingKeys.All.Length);
             var def = GroupSettings.CreateDefault();
             Assert.Equal(1.5f, def.hairShadow);
             Assert.Equal(HairShadowMode.Fixed, def.hairShadowMode);
@@ -634,6 +711,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         [Fact]
         public void 部位専用の項目は一部のグループにだけ出し他の項目は全グループに出す()
         {
+            Assert.Distinct(GroupSettingKeys.All);
             var groups = (PartGroup[])Enum.GetValues(typeof(PartGroup));
             foreach (var key in GroupSettingKeys.All)
             {

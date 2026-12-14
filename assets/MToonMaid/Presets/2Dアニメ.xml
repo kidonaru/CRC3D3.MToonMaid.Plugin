@@ -9,7 +9,7 @@
     <additionalLightShade>0.4</additionalLightShade>
     <rimColorOverride>true</rimColorOverride>
     <celTone>0.74</celTone>
-    <celRedness>0.5</celRedness>
+    <celRedness>0.195</celRedness>
     <outlineUseGameWidth>false</outlineUseGameWidth>
     <outlineWidth>0.00083</outlineWidth>
     <outlineAccent>0.72</outlineAccent>
@@ -20,16 +20,23 @@
   </common>
   <skin>
     <shadeColor r="0.915" g="0.77" b="0.81" />
+    <useGameShadowRate>true</useGameShadowRate>
     <celTone>0.94</celTone>
+    <celColorTone>0</celColorTone>
+    <celShadowFade>0</celShadowFade>
     <outlineWidth>0.00115</outlineWidth>
     <overrides>
       <string>celTone</string>
       <string>outlineWidth</string>
       <string>shadeColor</string>
+      <string>gameShadowRate</string>
+      <string>celShadowFade</string>
+      <string>celColorTone</string>
     </overrides>
   </skin>
   <face>
     <celTone>0.94</celTone>
+    <celColorTone>0</celColorTone>
     <outlineWidth>0.00124</outlineWidth>
     <outlineAccent>0.9</outlineAccent>
     <shadeColor r="0.915" g="0.77" b="0.81" />
@@ -48,11 +55,16 @@
       <string>hairShadow</string>
       <string>hairShadowSoftness</string>
       <string>faceFrontShadowStrength</string>
+      <string>celColorTone</string>
     </overrides>
   </face>
   <hair>
     <celTone>0.96</celTone>
     <hairFlatness>1</hairFlatness>
+    <celHairShine>1</celHairShine>
+    <celHairBrush>0</celHairBrush>
+    <celHairKey>0.6999998</celHairKey>
+    <celHairBounce>0.50000006</celHairBounce>
     <shadeStrength>0.57</shadeStrength>
     <shadingShift>0.39</shadingShift>
     <shadeColor r="0.89" g="0.74" b="0.76" />
@@ -75,6 +87,10 @@
       <string>rimLightingMix</string>
       <string>shadeColor</string>
       <string>outlineWidth</string>
+      <string>celHairBrush</string>
+      <string>celHairShine</string>
+      <string>celHairKey</string>
+      <string>celHairBounce</string>
     </overrides>
   </hair>
 </MToonMaidPreset>

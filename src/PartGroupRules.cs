@@ -8,10 +8,6 @@ namespace CRC3D3.MToonMaid.Plugin
 
         public static PartGroup? GetGroup(string slotCategory)
         {
-            if (slotCategory == "bra" || slotCategory == "panz")
-            {
-                return null;
-            }
             if (slotCategory == "body")
             {
                 return PartGroup.Skin;
@@ -45,7 +41,13 @@ namespace CRC3D3.MToonMaid.Plugin
         {
             return slotCategory == "wear" || slotCategory == "skirt" || slotCategory == "onepiece"
                 || slotCategory == "shirt" || slotCategory == "jacket" || slotCategory == "vest" || slotCategory == "glove"
-                || slotCategory == "accHead" || slotCategory == "stkg";
+                || slotCategory == "accHead" || UsesSheerClothShading(slotCategory);
+        }
+
+        public static bool UsesSheerClothShading(string slotCategory)
+        {
+            return slotCategory == "stkg" || slotCategory == "bra" || slotCategory == "panz"
+                || slotCategory == "mizugi_top" || slotCategory == "mizugi_buttom";
         }
 
         public static bool UsesSkinShading(PartGroup group, string materialName)

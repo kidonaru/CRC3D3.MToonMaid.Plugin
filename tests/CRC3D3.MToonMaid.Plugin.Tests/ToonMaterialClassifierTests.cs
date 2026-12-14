@@ -11,6 +11,14 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             => new GameMaterialInfo(shaderName, materialName, keywords ?? Array.Empty<string>(), srcBlend, zWrite, queue);
 
         [Theory]
+        [InlineData("bra", 0.74f, 5, 10, 0, 3000, true)]
+        [InlineData("panz", 0.74f, 5, 10, 0, 3000, true)]
+        [InlineData("panz", 0f, 5, 10, 0, 3000, false)]
+        [InlineData("bra", 0.74f, 5, 1, 0, 3000, false)]
+        [InlineData("mizugi_top", 0.74f, 5, 10, 0, 3000, true)]
+        [InlineData("mizugi_buttom", 0.74f, 5, 10, 0, 3000, true)]
+        [InlineData("mizugi_top", 0f, 5, 10, 0, 3000, false)]
+        [InlineData("mizugi_buttom", 0.74f, 5, 1, 0, 3000, false)]
         [InlineData("stkg", 0.74f, 5, 10, 0, 3062, true)]
         [InlineData("stkg", 0f, 5, 10, 0, 3062, false)]
         [InlineData("wear", 0.74f, 5, 10, 0, 3173, false)]
@@ -19,7 +27,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         [InlineData("stkg", 0.74f, 1, 10, 0, 3062, false)]
         [InlineData("stkg", 0.74f, 5, 10, 1, 3062, false)]
         [InlineData("stkg", 0.74f, 5, 10, 0, 2000, false)]
-        public void 半透明の変換はセル画調の靴下の通常合成に限定する(
+        public void 半透明の変換はセル画調の下着と水着と靴下の通常合成に限定する(
             string slot, float celTone, int src, int dst, int zWrite, int queue, bool expected)
         {
             var info = new GameMaterialInfo("MyURP/MyURPShader", "stkg_1", null, src, zWrite, queue, dst);

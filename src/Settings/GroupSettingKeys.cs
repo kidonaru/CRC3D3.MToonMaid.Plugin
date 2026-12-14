@@ -16,6 +16,50 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string HairFlatness = "hairFlatness";
         public const string CelTone = "celTone";
         public const string CelRedness = "celRedness";
+        public const string CelColorTone = "celColorTone";
+        public const string CelIndoor = "celIndoor";
+        public const string CelShadowShift = "celShadowShift";
+        public const string CelShadowFade = "celShadowFade";
+        public const string CelOutlineBoost = "celOutlineBoost";
+        public const string CelSkinFlat = "celSkinFlat";
+        public const string CelSkinDetail = "celSkinDetail";
+        public const string CelSkinSoft = "celSkinSoft";
+        public const string CelSkinEdge = "celSkinEdge";
+        public const string CelHandEdge = "celHandEdge";
+        public const string CelNail = "celNail";
+        public const string CelBlush = "celBlush";
+        public const string CelShoulderBlush = "celShoulderBlush";
+        public const string CelScapulaBlush = "celScapulaBlush";
+        public const string CelUpperArmBlush = "celUpperArmBlush";
+        public const string CelElbowBlush = "celElbowBlush";
+        public const string CelForearmBlush = "celForearmBlush";
+        public const string CelThighBlush = "celThighBlush";
+        public const string CelKneeBlush = "celKneeBlush";
+        public const string CelNoseFlat = "celNoseFlat";
+        public const string CelNoseTip = "celNoseTip";
+        public const string CelFaceEdge = "celFaceEdge";
+        public const string CelFaceShadow = "celFaceShadow";
+        public const string CelHairTint = "celHairTint";
+        public const string CelHairStroke = "celHairStroke";
+        public const string CelHairDetail = "celHairDetail";
+        public const string CelHairShine = "celHairShine";
+        public const string CelHairBrush = "celHairBrush";
+        public const string CelHairKey = "celHairKey";
+        public const string CelHairBounce = "celHairBounce";
+        public const string CelHairEdge = "celHairEdge";
+        public const string CelHairLine = "celHairLine";
+        public const string CelHairFade = "celHairFade";
+        public const string CelClothFilter = "celClothFilter";
+        public const string CelClothDark = "celClothDark";
+        public const string CelClothPale = "celClothPale";
+        public const string CelFrill = "celFrill";
+        public const string CelClothFold = "celClothFold";
+        public const string CelClothSeam = "celClothSeam";
+        public const string CelClothEdge = "celClothEdge";
+        public const string CelSheerProtect = "celSheerProtect";
+        public const string CelSockDark = "celSockDark";
+        public const string CelSockLeg = "celSockLeg";
+        public const string CelSockOpaque = "celSockOpaque";
         public const string HairShadow = "hairShadow";
         public const string HairShadowMode = "hairShadowMode";
         public const string HairShadowOffsetX = "hairShadowOffsetX";
@@ -48,6 +92,15 @@ namespace CRC3D3.MToonMaid.Plugin
         {
             ShadeColor, ShadeStrength, GameShadowRate, ShadingShift, ShadingToony, GiEqualization, AdditionalLightShade,
             CelTone, CelRedness, HairFlatness, HairShadow, HairShadowMode, HairShadowOffsetX, HairShadowOffsetY, HairShadowResolution, HairShadowSoftness,
+            CelColorTone, CelIndoor, CelShadowShift, CelShadowFade, CelOutlineBoost,
+            CelSkinFlat, CelSkinDetail, CelSkinSoft, CelSkinEdge, CelHandEdge,
+            CelNail, CelBlush, CelShoulderBlush, CelScapulaBlush, CelUpperArmBlush,
+            CelElbowBlush, CelForearmBlush, CelThighBlush, CelKneeBlush, CelNoseFlat, CelNoseTip,
+            CelFaceEdge, CelFaceShadow, CelHairTint, CelHairStroke, CelHairDetail,
+            CelHairShine, CelHairBrush, CelHairKey, CelHairBounce, CelHairEdge,
+            CelHairLine, CelHairFade, CelClothFilter, CelClothDark, CelClothPale,
+            CelFrill, CelClothFold, CelClothSeam, CelClothEdge, CelSheerProtect,
+            CelSockDark, CelSockLeg, CelSockOpaque,
             RimColor, RimFresnelPowerScale, RimLiftOffset, RimLightingMix,
             OutlineEnabled, OutlineUseGameWidth, OutlineGameWidthScale, OutlineWidth, OutlineNearDistance, OutlineAccent, OutlineLightingMix, OutlineColor,
             ReceiveShadows, CastShadows,
@@ -59,38 +112,69 @@ namespace CRC3D3.MToonMaid.Plugin
         /// </summary>
         public static bool IsGroupOnly(string key)
         {
-            switch (key)
-            {
-                case ReceiveShadows:
-                case CastShadows:
-                case HairFlatness:
-                case HairShadow:
-                case HairShadowMode:
-                case HairShadowOffsetX:
-                case HairShadowOffsetY:
-                case HairShadowResolution:
-                case HairShadowSoftness:
-                case FaceHalfShadow:
-                case FaceHalfAngle:
-                case FaceFullAngle:
-                case FaceHalfFadeWidth:
-                case FaceHalfSoftness:
-                case FaceFrontAngle:
-                case FaceFrontShadowStrength:
-                    return true;
-                default:
-                    return false;
-            }
+            return !AppliesTo(key, null);
         }
 
         /// <summary>key の項目を group のタブに出すか。部位専用でない項目はどのグループにも出す</summary>
         public static bool AppliesTo(string key, PartGroup group)
         {
+            return AppliesTo(key, (PartGroup?)group);
+        }
+
+        private static bool AppliesTo(string key, PartGroup? group)
+        {
             switch (key)
             {
+                case CelShadowShift:
+                case CelShadowFade:
+                case CelOutlineBoost:
+                    return group == PartGroup.Skin || group == PartGroup.Costume;
+                case CelSkinFlat:
+                case CelSkinDetail:
+                case CelSkinSoft:
+                case CelSkinEdge:
+                case CelHandEdge:
+                case CelNail:
+                case CelBlush:
+                case CelShoulderBlush:
+                case CelScapulaBlush:
+                case CelUpperArmBlush:
+                case CelElbowBlush:
+                case CelForearmBlush:
+                case CelThighBlush:
+                case CelKneeBlush:
+                    return group == PartGroup.Skin;
+                case CelNoseFlat:
+                case CelNoseTip:
+                case CelFaceEdge:
+                case CelFaceShadow:
+                    return group == PartGroup.Face;
+                case CelHairTint:
+                case CelHairStroke:
+                case CelHairDetail:
+                case CelHairShine:
+                case CelHairBrush:
+                case CelHairKey:
+                case CelHairBounce:
+                case CelHairEdge:
+                case CelHairLine:
+                case CelHairFade:
+                    return group == PartGroup.Hair;
+                case CelClothFilter:
+                case CelClothDark:
+                case CelClothPale:
+                case CelFrill:
+                case CelClothFold:
+                case CelClothSeam:
+                case CelClothEdge:
+                case CelSheerProtect:
+                case CelSockDark:
+                case CelSockLeg:
+                case CelSockOpaque:
+                    return group == PartGroup.Costume;
                 case ReceiveShadows:
                 case CastShadows:
-                    return PartGroupRules.UsesRendererShadow(group);
+                    return group.HasValue && PartGroupRules.UsesRendererShadow(group.Value);
                 case HairFlatness:
                     return group == PartGroup.Hair;
                 case HairShadow:
@@ -99,7 +183,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 case HairShadowOffsetY:
                 case HairShadowResolution:
                 case HairShadowSoftness:
-                    return PartGroupRules.UsesHairShadow(group);
+                    return group.HasValue && PartGroupRules.UsesHairShadow(group.Value);
                 case FaceHalfShadow:
                 case FaceHalfAngle:
                 case FaceFullAngle:
@@ -107,7 +191,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 case FaceHalfSoftness:
                 case FaceFrontAngle:
                 case FaceFrontShadowStrength:
-                    return PartGroupRules.UsesFaceHalfShadow(group);
+                    return group.HasValue && PartGroupRules.UsesFaceHalfShadow(group.Value);
                 default:
                     return true;
             }

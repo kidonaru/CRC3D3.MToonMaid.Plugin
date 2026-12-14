@@ -11,12 +11,14 @@ namespace CRC3D3.MToonMaid.Plugin
         private static readonly int FaceHalfForwardId = Shader.PropertyToID(MToonProps.FaceHalfForward);
         private static readonly int FaceHalfUpId = Shader.PropertyToID(MToonProps.FaceHalfUp);
         private static readonly int FaceFrontShadowStrengthId = Shader.PropertyToID(MToonProps.FaceFrontShadowStrength);
+        private static readonly int SockLegsId = Shader.PropertyToID("_SockLegs");
         private sealed class Entry
         {
             public Material material;
             public TBodySkin skin;
             public int materialIndex;
             public MaterialBackup backup;
+            public bool IsSheerSock => backup.slotCategory == "stkg" && backup.alphaMode == MToonProps.AlphaModeBlend;
         }
 
         private readonly Maid _maid;
@@ -234,6 +236,16 @@ namespace CRC3D3.MToonMaid.Plugin
         private static bool UsesHeadFrame(PartGroup group)
             => group == PartGroup.Hair || PartGroupRules.UsesFaceHalfShadow(group);
 
+        private static Matrix4x4 SockLegs(TBody body)
+        {
+            var left = body.GetBone("Bip01 L Foot");
+            var right = body.GetBone("Bip01 R Foot");
+            if (body.Calf_L == null || body.Calf_R == null || left == null || right == null)
+                return Matrix4x4.zero;
+
+            return new Matrix4x4(body.Calf_L.position, left.position, body.Calf_R.position, right.position);
+        }
+
         public void UpdateHeadFrame(GroupSettings face)
         {
             var body = _maid != null ? _maid.body0 : null;
@@ -252,6 +264,7 @@ namespace CRC3D3.MToonMaid.Plugin
             var up = HeadFrame.HeadTop(head);
             NeedsHairSilhouette = false;
             float? strength = null;
+            Matrix4x4? legs = null;
             foreach (var entry in _entries.Values)
             {
                 var material = entry.material;
@@ -259,6 +272,11 @@ namespace CRC3D3.MToonMaid.Plugin
                     continue;
                 if (!UsesHeadFrame(entry.backup.group))
                 {
+                    if (entry.IsSheerSock)
+                    {
+                        legs ??= SockLegs(body);
+                        material.SetMatrix(SockLegsId, legs.Value);
+                    }
                     if (!NeedsHairSilhouette && !entry.backup.hadOutline && material.GetFloat(MToonProps.CelCloth) > 0
                         && material.GetFloat(MToonProps.OutlineAccent) > 0)
                         NeedsHairSilhouette = true;
@@ -296,8 +314,12 @@ namespace CRC3D3.MToonMaid.Plugin
             NeedsHairSilhouette = false;
             foreach (var entry in _entries.Values)
             {
-                if (UsesHeadFrame(entry.backup.group) && entry.material != null && entry.material.shader == _converter.MToonShader)
+                if (entry.material == null || entry.material.shader != _converter.MToonShader)
+                    continue;
+                if (UsesHeadFrame(entry.backup.group))
                     ClearHeadFrame(entry.material);
+                else if (entry.IsSheerSock)
+                    entry.material.SetMatrix(SockLegsId, Matrix4x4.zero);
             }
         }
 

@@ -31,6 +31,15 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             var hair = settings.Resolve(PartGroup.Hair);
             Assert.Equal(1f, hair.hairFlatness);
             Assert.Equal(0.96f, hair.celTone);
+            Assert.Equal(1f, hair.celHairShine);
+            Assert.Equal(0f, hair.celHairBrush);
+            Assert.Equal(0.7f, hair.celHairKey, 5);
+            Assert.Equal(0.5f, hair.celHairBounce, 5);
+            Assert.Equal(1f, settings.Resolve(PartGroup.Skin).celBlush);
+            Assert.Equal(1f, settings.Resolve(PartGroup.Skin).celThighBlush);
+            Assert.Equal(1f, settings.Resolve(PartGroup.Face).celNoseFlat);
+            Assert.Equal(1f, settings.Resolve(PartGroup.Costume).celClothFold);
+            Assert.Equal(1f, settings.common.celColorTone);
             Assert.Equal(0.96f, hair.outlineAccent);
             Assert.Equal(0.57f, hair.shadeStrength);
             Assert.Equal(0.39f, hair.shadingShift);
@@ -57,13 +66,30 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
 
             settings.ApplyPreset(store.Load("2Dアニメ"));
             foreach (PartGroup group in Enum.GetValues(typeof(PartGroup)))
-                Assert.Equal(0.5f, settings.Resolve(group).celRedness);
+                Assert.Equal(0.195f, settings.Resolve(group).celRedness);
 
             settings.common.celRedness = 0.25f;
             settings.SetOverride(PartGroup.Hair, GroupSettingKeys.CelRedness, true);
             settings.hair.celRedness = 1f;
             Assert.Equal(0.25f, settings.Resolve(PartGroup.Skin).celRedness);
             Assert.Equal(1f, settings.Resolve(PartGroup.Hair).celRedness);
+        }
+
+        [Fact]
+        public void アニメは肌と顔の色調補正を切り肌だけゲームの陰影を使う()
+        {
+            var store = new PresetStore<MaidPreset>(Path.Combine(AssetsDir, "Presets"), "プリセット", Assert.Fail);
+            store.Refresh();
+            var settings = new MaidSettings();
+            settings.ApplyPreset(store.Load("2Dアニメ"));
+
+            foreach (PartGroup group in Enum.GetValues(typeof(PartGroup)))
+            {
+                var resolved = settings.Resolve(group);
+                Assert.Equal(group == PartGroup.Skin || group == PartGroup.Face ? 0f : 1f, resolved.celColorTone);
+                Assert.Equal(group == PartGroup.Skin, resolved.useGameShadowRate);
+            }
+            Assert.Equal(0f, settings.Resolve(PartGroup.Skin).celShadowFade);
         }
 
         [Fact]

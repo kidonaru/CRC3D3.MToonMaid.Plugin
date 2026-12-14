@@ -53,6 +53,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private int _width = DefaultWidth;
         private int _height = DefaultHeight;
         private int _tab = CommonTab;
+        private bool _showCelDetails;
         private readonly float[] _tabWidths = new float[TabLabels.Length];
         private readonly float[] _eyeSubTabWidths = new float[EyeSubTabLabels.Length];
         private readonly bool[] _tabWrapsBefore = new bool[TabLabels.Length];
@@ -382,6 +383,117 @@ namespace CRC3D3.MToonMaid.Plugin
             _maidComboBox.currentIndex = index >= 0 ? index : 0;
         }
 
+        private void DrawCelDetails(GUIView view, GroupSettings shown, GroupSettings def)
+        {
+            view.DrawLabel("0 で効果なし、1 で従来の強さ", -1, RowHeight);
+            Slider(view, GroupSettingKeys.CelColorTone, "色調補正", "全体の明暗差を抑え、セル画の色味に寄せる",
+                shown.celColorTone, 0f, 1f, def.celColorTone, (s, v) => s.celColorTone = v);
+            Slider(view, GroupSettingKeys.CelIndoor, "屋内の陰影", "屋内の環境光の一部を主光源として使う",
+                shown.celIndoor, 0f, 1f, def.celIndoor, (s, v) => s.celIndoor = v);
+            if (_editGroup == PartGroup.Skin || _editGroup == PartGroup.Costume)
+            {
+                Slider(view, GroupSettingKeys.CelShadowShift, "明るい面の拡大", "照明の影の境界をずらして明るい面を広げる",
+                    shown.celShadowShift, 0f, 2f, _default.celShadowShift, (s, v) => s.celShadowShift = v);
+                Slider(view, GroupSettingKeys.CelShadowFade, "影を薄める", "描き込みと重なる主光源の影を薄くする",
+                    shown.celShadowFade, 0f, 2f, _default.celShadowFade, (s, v) => s.celShadowFade = v);
+                Slider(view, GroupSettingKeys.CelOutlineBoost, "線の太さ補正", "ゲームの太さがオフのときに輪郭線を太くする",
+                    shown.celOutlineBoost, 0f, 2f, _default.celOutlineBoost, (s, v) => s.celOutlineBoost = v);
+            }
+            if (_editGroup == PartGroup.Skin)
+            {
+                Slider(view, GroupSettingKeys.CelSkinFlat, "肌の平坦化", "基準の肌色に近づけて細かな色むらを減らす",
+                    shown.celSkinFlat, 0f, 1f, _default.celSkinFlat, (s, v) => s.celSkinFlat = v);
+                Slider(view, GroupSettingKeys.CelSkinDetail, "描き込みの保持", "平坦化しても濃い影と明るい光を残す",
+                    shown.celSkinDetail, 0f, 1f, _default.celSkinDetail, (s, v) => s.celSkinDetail = v);
+                Slider(view, GroupSettingKeys.CelSkinSoft, "境界をぼかす", "照明の影の境界を柔らかくする",
+                    shown.celSkinSoft, 0f, 2f, _default.celSkinSoft, (s, v) => s.celSkinSoft = v);
+                Slider(view, GroupSettingKeys.CelSkinEdge, "肌の反射光", "手以外の肌の縁に反射光を入れる",
+                    shown.celSkinEdge, 0f, 2f, _default.celSkinEdge, (s, v) => s.celSkinEdge = v);
+                Slider(view, GroupSettingKeys.CelHandEdge, "手指の反射光", "手と指の縁に反射光を入れる",
+                    shown.celHandEdge, 0f, 2f, _default.celHandEdge, (s, v) => s.celHandEdge = v);
+                Slider(view, GroupSettingKeys.CelNail, "爪の光沢", "爪の細いハイライトの強さ",
+                    shown.celNail, 0f, 2f, _default.celNail, (s, v) => s.celNail = v);
+                DrawSection(view, "肌の血色");
+                Slider(view, GroupSettingKeys.CelBlush, "血色の強さ", "肩から腕、肩甲骨、太もも、膝に加える赤みの全体量",
+                    shown.celBlush, 0f, 2f, _default.celBlush, (s, v) => s.celBlush = v);
+                Slider(view, GroupSettingKeys.CelShoulderBlush, "肩の赤み", "左右の赤みを血色の強さに対する倍率で調整する",
+                    shown.celShoulderBlush, 0f, 2f, _default.celShoulderBlush, (s, v) => s.celShoulderBlush = v);
+                Slider(view, GroupSettingKeys.CelScapulaBlush, "肩甲骨の赤み", "左右の赤みを血色の強さに対する倍率で調整する",
+                    shown.celScapulaBlush, 0f, 2f, _default.celScapulaBlush, (s, v) => s.celScapulaBlush = v);
+                Slider(view, GroupSettingKeys.CelUpperArmBlush, "上腕の赤み", "左右の赤みを血色の強さに対する倍率で調整する",
+                    shown.celUpperArmBlush, 0f, 2f, _default.celUpperArmBlush, (s, v) => s.celUpperArmBlush = v);
+                Slider(view, GroupSettingKeys.CelElbowBlush, "肘の赤み", "左右の赤みを血色の強さに対する倍率で調整する",
+                    shown.celElbowBlush, 0f, 2f, _default.celElbowBlush, (s, v) => s.celElbowBlush = v);
+                Slider(view, GroupSettingKeys.CelForearmBlush, "前腕の赤み", "左右の赤みを血色の強さに対する倍率で調整する",
+                    shown.celForearmBlush, 0f, 2f, _default.celForearmBlush, (s, v) => s.celForearmBlush = v);
+                Slider(view, GroupSettingKeys.CelThighBlush, "太ももの赤み", "左右の太もものハイライト周辺に加える赤みを調整する",
+                    shown.celThighBlush, 0f, 2f, _default.celThighBlush, (s, v) => s.celThighBlush = v);
+                Slider(view, GroupSettingKeys.CelKneeBlush, "膝頭の赤み", "左右の赤みを血色の強さに対する倍率で調整する",
+                    shown.celKneeBlush, 0f, 2f, _default.celKneeBlush, (s, v) => s.celKneeBlush = v);
+            }
+            if (_editGroup == PartGroup.Face)
+            {
+                Slider(view, GroupSettingKeys.CelNoseFlat, "鼻筋の平坦化", "鼻筋の陰影を周囲の肌色でならす",
+                    shown.celNoseFlat, 0f, 1f, _default.celNoseFlat, (s, v) => s.celNoseFlat = v);
+                Slider(view, GroupSettingKeys.CelNoseTip, "鼻先の線", "鼻先に短い線を描く",
+                    shown.celNoseTip, 0f, 1f, _default.celNoseTip, (s, v) => s.celNoseTip = v);
+                Slider(view, GroupSettingKeys.CelFaceEdge, "頬の反射光", "頬からあごに沿って反射光を入れる",
+                    shown.celFaceEdge, 0f, 2f, _default.celFaceEdge, (s, v) => s.celFaceEdge = v);
+                Slider(view, GroupSettingKeys.CelFaceShadow, "顔の影色補正", "影用テクスチャを補正後の肌色に近づける",
+                    shown.celFaceShadow, 0f, 1f, _default.celFaceShadow, (s, v) => s.celFaceShadow = v);
+            }
+            if (_editGroup == PartGroup.Hair)
+            {
+                view.DrawLabel("髪のベタ塗りを上げると有効", -1, RowHeight);
+                Slider(view, GroupSettingKeys.CelHairTint, "髪の地色補正", "ベタ塗りに元の髪色を戻す",
+                    shown.celHairTint, 0f, 1f, _default.celHairTint, (s, v) => s.celHairTint = v);
+                Slider(view, GroupSettingKeys.CelHairStroke, "毛束の境界線", "毛束の両縁に描く線の強さ",
+                    shown.celHairStroke, 0f, 2f, _default.celHairStroke, (s, v) => s.celHairStroke = v);
+                Slider(view, GroupSettingKeys.CelHairDetail, "毛束の細線", "毛束の内側に描く細い線の強さ",
+                    shown.celHairDetail, 0f, 2f, _default.celHairDetail, (s, v) => s.celHairDetail = v);
+                Slider(view, GroupSettingKeys.CelHairShine, "髪の光沢", "元絵の明るい部分に加える光沢",
+                    shown.celHairShine, 0f, 2f, _default.celHairShine, (s, v) => s.celHairShine = v);
+                Slider(view, GroupSettingKeys.CelHairBrush, "光沢の形", "光沢を毛束に合わせた形に整える",
+                    shown.celHairBrush, 0f, 1f, _default.celHairBrush, (s, v) => s.celHairBrush = v);
+                Slider(view, GroupSettingKeys.CelHairKey, "光側の光沢", "主光源側の光沢の強さ",
+                    shown.celHairKey, 0f, 2f, _default.celHairKey, (s, v) => s.celHairKey = v);
+                Slider(view, GroupSettingKeys.CelHairBounce, "影側の光沢", "0で影側の光沢を消す。髪の縁の光は「髪の反射光」で調整する",
+                    shown.celHairBounce, 0f, 2f, _default.celHairBounce, (s, v) => s.celHairBounce = v);
+                Slider(view, GroupSettingKeys.CelHairEdge, "髪の反射光", "髪の縁に加える細い光の強さ",
+                    shown.celHairEdge, 0f, 2f, _default.celHairEdge, (s, v) => s.celHairEdge = v);
+                Slider(view, GroupSettingKeys.CelHairLine, "毛束の線幅補正", "前髪や横髪などに合わせて線を細くする",
+                    shown.celHairLine, 0f, 1f, _default.celHairLine, (s, v) => s.celHairLine = v);
+                Slider(view, GroupSettingKeys.CelHairFade, "後ろ髪の線抜き", "後ろ髪が重なる内側の線を減らす",
+                    shown.celHairFade, 0f, 1f, _default.celHairFade, (s, v) => s.celHairFade = v);
+            }
+            if (_editGroup == PartGroup.Costume)
+            {
+                Slider(view, GroupSettingKeys.CelClothFilter, "生地の平滑化", "細かな縞や縫い目のちらつきを抑える",
+                    shown.celClothFilter, 0f, 1f, _default.celClothFilter, (s, v) => s.celClothFilter = v);
+                Slider(view, GroupSettingKeys.CelClothDark, "濃色の二色化", "暗い布の明暗を二色に寄せる",
+                    shown.celClothDark, 0f, 1f, _default.celClothDark, (s, v) => s.celClothDark = v);
+                Slider(view, GroupSettingKeys.CelClothPale, "淡色の平坦化", "明るい布の色むらを減らす",
+                    shown.celClothPale, 0f, 1f, _default.celClothPale, (s, v) => s.celClothPale = v);
+                Slider(view, GroupSettingKeys.CelFrill, "頭のフリル", "頭飾りのフリルの明暗を整える",
+                    shown.celFrill, 0f, 1f, _default.celFrill, (s, v) => s.celFrill = v);
+                Slider(view, GroupSettingKeys.CelClothFold, "しわの影", "布の折れ目に付ける影の強さ",
+                    shown.celClothFold, 0f, 1f, _default.celClothFold, (s, v) => s.celClothFold = v);
+                Slider(view, GroupSettingKeys.CelClothSeam, "縫い目の線", "線の強弱に連動する縫い目の強さ",
+                    shown.celClothSeam, 0f, 2f, _default.celClothSeam, (s, v) => s.celClothSeam = v);
+                Slider(view, GroupSettingKeys.CelClothEdge, "布の追加輪郭", "元の輪郭線がない布の縁に線を加える",
+                    shown.celClothEdge, 0f, 2f, _default.celClothEdge, (s, v) => s.celClothEdge = v);
+                Slider(view, GroupSettingKeys.CelSheerProtect, "透けた柄の保護", "半透明の下着・水着・靴下で平坦化や縫い目、しわの補正を弱める",
+                    shown.celSheerProtect, 0f, 1f, _default.celSheerProtect, (s, v) => s.celSheerProtect = v);
+                DrawSection(view, "靴下");
+                Slider(view, GroupSettingKeys.CelSockDark, "濃色の縦帯抑制", "透けた濃色の靴下の縦縞を抑える",
+                    shown.celSockDark, 0f, 1f, _default.celSockDark, (s, v) => s.celSockDark = v);
+                Slider(view, GroupSettingKeys.CelSockLeg, "脚の影補正", "透けた靴下の膝・すね・足首の陰影を整える",
+                    shown.celSockLeg, 0f, 1f, _default.celSockLeg, (s, v) => s.celSockLeg = v);
+                Slider(view, GroupSettingKeys.CelSockOpaque, "厚手の影補正", "不透明な靴下の明るい面を他の布より広げる",
+                    shown.celSockOpaque, 0f, 1f, _default.celSockOpaque, (s, v) => s.celSockOpaque = v);
+            }
+        }
+
         /// <summary>共通タブは共通の値を、グループのタブはそのグループに効く項目だけを解決後の値で出す</summary>
         private void DrawSettings(GUIView view)
         {
@@ -390,13 +502,21 @@ namespace CRC3D3.MToonMaid.Plugin
             var prefix = TabLabels[_tab] + "/";
             var groupOnlyDef = _default;
 
-            DrawSection(view, "陰影");
+            if (DrawSectionWithButton(view, "セル画調", _showCelDetails ? "閉じる" : "詳細", true))
+            {
+                _showCelDetails = !_showCelDetails;
+            }
             Slider(view, GroupSettingKeys.CelTone, "セル画調",
                 "明暗の差を抑える\n髪のベタ塗りと併用すると毛束の線と光沢を残す",
                 shown.celTone, 0f, 1f, def.celTone, (s, v) => s.celTone = v);
             Slider(view, GroupSettingKeys.CelRedness, "セル画の赤み",
                 "セル画調の色味と影の赤みを調整する\n0 で元の配色に近づけ、1 で従来の色味に戻す\n頬や肘などの赤みは残る",
                 shown.celRedness, 0f, 1f, def.celRedness, (s, v) => s.celRedness = v);
+            if (_showCelDetails)
+            {
+                DrawCelDetails(view, shown, def);
+            }
+            DrawSection(view, "陰影");
             ColorRow(view, GroupSettingKeys.ShadeColor, true, prefix + "影色", "影色",
                 "影側に掛ける色", shown.shadeColor, def.shadeColor, true, s => s.shadeColor);
             Slider(view, GroupSettingKeys.ShadeStrength, "陰影の濃さ",
