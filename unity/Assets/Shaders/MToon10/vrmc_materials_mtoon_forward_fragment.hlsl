@@ -231,7 +231,7 @@ half3 CrcCel_Cloth(half3 source, float2 uv, out half foldShadow, inout half shad
     #else
     if (_CelHeadFrill <= 0)
     {
-        const half paleFold = 0.54h * smoothstep(0.018h, 0.076h, cool);
+        const half paleFold = 1 - smoothstep(0.85h - width, 0.90h + width, y);
         foldShadow = max(foldShadow, white * _CelCloth * paleFold);
         shadingShift += white * _CelCloth * 0.215h;
     }
