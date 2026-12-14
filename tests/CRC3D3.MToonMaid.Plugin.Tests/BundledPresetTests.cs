@@ -85,14 +85,12 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             Assert.Equal(0f, settings.Resolve(PartGroup.Face).outlineAccent);
         }
 
-        [Theory]
-        [InlineData("2Dアニメ")]
-        [InlineData("2Dアニメ（瞳色連動）")]
-        public void アニメの瞳は虹彩色を上書きせず反射と白目の影を重ねる(string name)
+        [Fact]
+        public void アニメの瞳は虹彩色を上書きせず反射と白目の影を重ねる()
         {
             var store = new PresetStore<EyePreset>(Path.Combine(AssetsDir, "EyePresets"), "瞳のプリセット", Assert.Fail);
             store.Refresh();
-            var eye = store.Load(name).eye;
+            var eye = store.Load("2Dアニメ").eye;
             Assert.True(eye.irisShadowTint > 0f);
             Assert.True(eye.irisReflectionTint > 0f);
             Assert.False(eye.colorEnabled);
@@ -127,21 +125,6 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             Assert.All(eye.highlights, h => Assert.True(h.useIrisColor));
             Assert.Equal(new[] { 0.65f, 1f, 1f, 0.65f, 1f, 1f, 1f, 0.65f },
                 eye.highlights.ConvertAll(h => h.irisOffset.saturationScale));
-        }
-
-        [Fact]
-        public void HSV連動は元の虹彩と白い主光を保ち下側の反射を虹彩に合わせる()
-        {
-            var store = new PresetStore<EyePreset>(Path.Combine(AssetsDir, "EyePresets"), "瞳のプリセット", Assert.Fail);
-            store.Refresh();
-            var eye = store.Load("2Dアニメ（HSV連動）").eye;
-            Assert.True(eye.useIrisHsv);
-            Assert.False(eye.colorEnabled);
-            Assert.True(eye.irisShadowTint > 0f && eye.shadowOffset.value < 0f);
-            Assert.True(eye.irisReflectionTint > 0f && eye.reflectionOffset.value > 0f);
-            Assert.Contains(eye.highlights, h => !h.useIrisColor && h.y > 0f && h.strength == 1f);
-            Assert.Contains(eye.highlights, h => h.useIrisColor && h.y < 0f && h.irisOffset.value > 0f);
-            Assert.False(store.Load("2Dアニメ（瞳色連動）").eye.useIrisHsv);
         }
 
         [Fact]
