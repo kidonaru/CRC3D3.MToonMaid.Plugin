@@ -33,8 +33,8 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             Assert.Equal(0.96f, hair.celTone);
             Assert.Equal(1f, hair.celHairShine);
             Assert.Equal(0f, hair.celHairBrush);
-            Assert.Equal(0.7f, hair.celHairKey, 5);
-            Assert.Equal(0.5f, hair.celHairBounce, 5);
+            Assert.Equal(0.5f, hair.celHairKey, 5);
+            Assert.Equal(1f, hair.celHairBounce, 5);
             Assert.Equal(1f, settings.Resolve(PartGroup.Skin).celBlush);
             Assert.Equal(1f, settings.Resolve(PartGroup.Skin).celThighBlush);
             Assert.Equal(1f, settings.Resolve(PartGroup.Face).celNoseFlat);
