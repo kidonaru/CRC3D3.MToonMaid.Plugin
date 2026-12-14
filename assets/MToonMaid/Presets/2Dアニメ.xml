@@ -63,8 +63,8 @@
     <hairFlatness>1</hairFlatness>
     <celHairShine>1</celHairShine>
     <celHairBrush>0</celHairBrush>
-    <celHairKey>0.6999998</celHairKey>
-    <celHairBounce>0.50000006</celHairBounce>
+    <celHairKey>0.4999999</celHairKey>
+    <celHairBounce>0.9999996</celHairBounce>
     <shadeStrength>0.57</shadeStrength>
     <shadingShift>0.39</shadingShift>
     <shadeColor r="0.89" g="0.74" b="0.76" />
