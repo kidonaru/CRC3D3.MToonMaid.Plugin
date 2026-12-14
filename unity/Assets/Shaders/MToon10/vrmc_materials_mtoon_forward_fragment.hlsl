@@ -323,7 +323,15 @@ half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, float3 positionWS, half g
     // 基本色で明るくなった面まで光沢として拾わない。
     const half lift = max(0, dot(pigment - flat, luma));
     const half shine = smoothstep(0.26h, 0.31h, contrast - 0.75h * lift);
-    const half3 hair = lerp(pigment, CrcCel_Highlight(pigment), 0.22h * shine * _CelHairShine * gloss);
+    // 基本色が無彩色に近いときだけ、元絵から毛先の色変化を拾う。
+    const half baseChroma = max(_CelHairBase.r, max(_CelHairBase.g, _CelHairBase.b)) - floorColor;
+    const half solid = smoothstep(0.04h, 0.07h, baseChroma);
+    const half3 dye = lerp(tint, _CelHairBase.rgb - floorColor, solid);
+    const half chroma = max(dye.r, max(dye.g, dye.b));
+    const half3 hue = dye / max(chroma, 0.04h);
+    const half3 fill = floorColor + hue * (0.12h + 0.20h * chroma);
+    const half3 paint = lerp(pigment, fill, smoothstep(0, 0.75h, dark) * (1 - _CelHairBase.a) * _CelHairTint);
+    const half3 hair = lerp(paint, CrcCel_Highlight(paint), 0.22h * shine * _CelHairShine * gloss);
     return lerp(hair, _OutlineColor.rgb, saturate(stroke) * (1 - CrcCel_BackHairFade(positionWS)));
 }
 
