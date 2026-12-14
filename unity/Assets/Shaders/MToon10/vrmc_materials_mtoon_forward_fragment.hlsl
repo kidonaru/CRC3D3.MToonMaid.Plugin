@@ -56,11 +56,11 @@ half CrcCel_SkinEdge(const MToonInput input, half3 lightDir, float gap)
     const float2 size = float2(w, h);
     const float2 pixel = input.pixel * (size / _ScaledScreenParams.xy);
     if (w < 2 || h < 2 || CrcCel_PartAt(pixel, size).x == 0)
-        return key * (1 - smoothstep(0.215h, 0.30h, facing));
+        return face ? 0 : key * (1 - smoothstep(0.215h, 0.30h, facing));
 
     const float depth = -TransformWorldToView(input.positionWS).z;
     const float px = abs(UNITY_MATRIX_P._m11) * size.y * 0.5 / max(depth, 0.01);
-    const float width = min(9.0, px * 0.0046) * lerp(0.38, 1.0, key);
+    const float width = min(9.0, px * 0.0046) * lerp(0.38, 1.0, key) * (face ? 0.72 : 1.0);
     // 顔の輪郭は投影先の上下反転に合わせて外側を探す。
     const float2 dir = normal * float2(1, face ? -_ProjectionParams.x : -1);
     const float2 at = pixel + dir * width;
@@ -383,7 +383,7 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     {
         const half3 face = CrcCel_FaceDetails(litColor.rgb, uv, mtoonInput.viewDirWS);
         const half cheek = smoothstep(0.025, 0.09, abs(uv.x - 0.5)) * (1 - smoothstep(0.36, 0.44, uv.y));
-        const half edge = CrcCel_SkinEdge(mtoonInput, unityLighting.directLightDirection, 0.012);
+        const half edge = CrcCel_SkinEdge(mtoonInput, unityLighting.directLightDirection, 0.04);
         const half3 skin = lerp(face, CrcCel_SkinHighlight, cheek * edge);
         mtoonInput.baseColor = lerp(litColor.rgb, skin, _CelFaceDetails);
         mtoonInput.litColor = mtoonInput.baseColor * _ToonRampLitColor.rgb;

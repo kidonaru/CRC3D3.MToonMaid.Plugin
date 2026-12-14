@@ -266,6 +266,8 @@ namespace CRC3D3.MToonMaid.Plugin
                 }
                 if (PartGroupRules.UsesFaceHalfShadow(entry.backup.group))
                 {
+                    if (!NeedsHairSilhouette && material.GetFloat(MToonProps.CelFaceDetails) > 0)
+                        NeedsHairSilhouette = true;
                     if (face == null || (!face.faceHalfShadow && face.hairShadow <= 0f))
                     {
                         ClearHeadFrame(material);
