@@ -266,14 +266,17 @@ namespace CRC3D3.MToonMaid.Plugin
                 }
                 if (PartGroupRules.UsesFaceHalfShadow(entry.backup.group))
                 {
-                    if (face == null || !face.faceHalfShadow)
+                    if (face == null || (!face.faceHalfShadow && face.hairShadow <= 0f))
                     {
                         ClearHeadFrame(material);
                         continue;
                     }
-                    strength ??= FaceHalfShadowParams.LinkedFrontShadowStrength(face.faceFrontShadowStrength,
-                        HairShadowLightSource.ReadShadowStrength(material));
-                    material.SetFloat(FaceFrontShadowStrengthId, strength.Value);
+                    if (face.faceHalfShadow)
+                    {
+                        strength ??= FaceHalfShadowParams.LinkedFrontShadowStrength(face.faceFrontShadowStrength,
+                            HairShadowLightSource.ReadShadowStrength(material));
+                        material.SetFloat(FaceFrontShadowStrengthId, strength.Value);
+                    }
                 }
                 else if (!NeedsHairSilhouette && material.GetFloat(MToonProps.CelTone) > 0
                     && material.GetFloat(MToonProps.HairFlatness) > 0)

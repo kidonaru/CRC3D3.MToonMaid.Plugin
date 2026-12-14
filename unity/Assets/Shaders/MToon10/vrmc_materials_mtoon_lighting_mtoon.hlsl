@@ -174,10 +174,13 @@ inline half GetMToonLighting_HairShadowCoverage(const MToonInput input)
     {
         return 0;
     }
+    // 頭の半幅を基準に、前髪の投影を額と目元の奥行きに絞る。
+    const float depth = dot(input.positionWS - _FaceHalfCenter.xyz, _FaceHalfForward.xyz);
+    const half front = smoothstep(0.60, 0.76, depth / max(_FaceHalfCenter.w, 0.001));
     const float4 positionWS = float4(input.positionWS, 1);
     const float3 p = float3(dot(_HairShadowMatrixRow0, positionWS), dot(_HairShadowMatrixRow1, positionWS), dot(_HairShadowMatrixRow2, positionWS));
     
-    if (any(p.xy < 0) || any(p.xy > 1) || p.z > 1)
+    if (front <= 0 || any(p.xy < 0) || any(p.xy > 1) || p.z > 1)
     {
         return 0;
     }
@@ -187,7 +190,7 @@ inline half GetMToonLighting_HairShadowCoverage(const MToonInput input)
     const float d = p.z - (MTOON_HAIR_SHADOW_BIAS + _HairShadowSoftness * texel.x);
     if (_HairShadowSoftness <= 0)
     {
-        return SampleHairShadowPcf(p.xy, d);
+        return front * SampleHairShadowPcf(p.xy, d);
     }
     
     const int n = min((int)ceil(_HairShadowSoftness) + 1, 4);
@@ -203,7 +206,7 @@ inline half GetMToonLighting_HairShadowCoverage(const MToonInput input)
             s += SampleHairShadowPcf(start + float2(x, y) * spacing, d);
         }
     }
-    return s / (n * n);
+    return front * s / (n * n);
 }
 
 
