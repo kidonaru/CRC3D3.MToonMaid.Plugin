@@ -14,10 +14,14 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         [InlineData("hairT", PartGroup.Hair)]
         [InlineData("hairAho", PartGroup.Hair)]
         [InlineData("onepiece", PartGroup.Costume)]
+        [InlineData("wear", PartGroup.Costume)]
+        [InlineData("stkg", PartGroup.Costume)]
+        [InlineData("bra", null)]
+        [InlineData("panz", null)]
         [InlineData("chikubi", PartGroup.Costume)]
         [InlineData("accHat", PartGroup.Costume)]
         [InlineData(null, PartGroup.Costume)]
-        public void GetGroup(string category, PartGroup expected)
+        public void GetGroup(string category, PartGroup? expected)
         {
             Assert.Equal(expected, PartGroupRules.GetGroup(category));
         }

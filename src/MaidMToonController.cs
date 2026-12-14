@@ -440,7 +440,8 @@ namespace CRC3D3.MToonMaid.Plugin
             CharacterSlots.CollectSkins(_maid.body0, _skins);
             foreach (var skin in _skins)
             {
-                var group = PartGroupRules.GetGroup(skin.Category);
+                if (!(PartGroupRules.GetGroup(skin.Category) is PartGroup group))
+                    continue;
                 var active = settings.IsSlotActive(skin.Category);
                 var resolved = settings.Resolve(group);
                 skin.obj.GetComponentsInChildren(true, _renderers);

@@ -6,8 +6,12 @@ namespace CRC3D3.MToonMaid.Plugin
     {
         public const string HeadSlot = "head";
 
-        public static PartGroup GetGroup(string slotCategory)
+        public static PartGroup? GetGroup(string slotCategory)
         {
+            if (slotCategory == "bra" || slotCategory == "panz")
+            {
+                return null;
+            }
             if (slotCategory == "body")
             {
                 return PartGroup.Skin;

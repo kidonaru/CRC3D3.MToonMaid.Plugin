@@ -96,9 +96,7 @@ namespace CRC3D3.MToonMaid.Plugin
             var clothShift = opaqueSock ? 0.60f : 0.15f;
             properties.Write(material, MToonProps.ShadingShiftFactor, settings.shadingShift + clothShift * cloth + 0.293f * skin);
             properties.Write(material, MToonProps.ShadingToonyFactor, settings.shadingToony * (1f - 0.065f * skin));
-            var shadeStrength = backup.slotCategory == "bra" || backup.slotCategory == "panz"
-                ? 0f
-                : ShadowRateParams.ClampShadeStrength(settings.shadeStrength);
+            var shadeStrength = ShadowRateParams.ClampShadeStrength(settings.shadeStrength);
             properties.Write(material, MToonProps.ShadeStrength, shadeStrength * (1f - 0.22f * cloth - 0.213f * skin));
             var shadeColor = ToColor(settings.shadeColor);
             var neutral = celTone * (1f - redness);
