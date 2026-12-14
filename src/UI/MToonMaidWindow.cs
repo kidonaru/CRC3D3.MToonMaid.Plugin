@@ -1109,19 +1109,14 @@ namespace CRC3D3.MToonMaid.Plugin
                 view.DrawLabel("保存したプリセットはありません", -1, RowHeight);
                 return;
             }
-            var nameWidth = rowWidth - DataButtonWidth * 2 - view.margin * 2;
+            var nameWidth = rowWidth - DataButtonWidth - view.margin;
             for (var i = 0; i < names.Count; i++)
             {
                 var presetName = names[i];
                 var confirming = presetName == state.DeleteName;
                 var deleted = false;
                 view.BeginHorizontal();
-                if (view.DrawButton(presetName, nameWidth, RowHeight))
-                {
-                    state.Name = presetName;
-                    state.DeleteName = null;
-                }
-                if (view.DrawButton("適用", DataButtonWidth, RowHeight, ready))
+                if (view.DrawButton(presetName, nameWidth, RowHeight, ready))
                 {
                     state.DeleteName = null;
                     if (apply(presetName))
