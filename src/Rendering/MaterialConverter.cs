@@ -92,7 +92,9 @@ namespace CRC3D3.MToonMaid.Plugin
             var material = new MaterialProperties(m, backup.shader);
             var properties = backup.properties;
             // 布や肌に描かれた陰影と照明の影が重なるのを抑える。
-            properties.Write(material, MToonProps.ShadingShiftFactor, settings.shadingShift + 0.15f * cloth + 0.293f * skin);
+            var opaqueSock = backup.slotCategory == "stkg" && backup.alphaMode == MToonProps.AlphaModeOpaque;
+            var clothShift = opaqueSock ? 0.60f : 0.15f;
+            properties.Write(material, MToonProps.ShadingShiftFactor, settings.shadingShift + clothShift * cloth + 0.293f * skin);
             properties.Write(material, MToonProps.ShadingToonyFactor, settings.shadingToony * (1f - 0.065f * skin));
             var shadeStrength = backup.slotCategory == "bra" || backup.slotCategory == "panz"
                 ? 0f
