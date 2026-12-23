@@ -1,7 +1,7 @@
 # CRC3D3.MToonMaid.Plugin
 
 COM3D2.5 版 `COM3D25.MToonMaid.Plugin` を CRC 3D 3（URP）へ移植するプロジェクト。GitHub で公開する前提。
-親ディレクトリの `D:\CRC 3D 3\work\CLAUDE.md` も適用される。
+親ディレクトリの `D:\CRC 3D 3\work\AGENTS.md` も適用される。
 
 ## どこに何があるか
 
@@ -20,7 +20,7 @@ COM3D2.5 版 `COM3D25.MToonMaid.Plugin` を CRC 3D 3（URP）へ移植するプ�
 | `src/Plugin.cs` | BepInEx の起動処理とログの接続 |
 | `src/MTEUtilsCrc/` | FieldTweaks から複製した CRC 用の互換層 |
 | `MTEUtils/` | 上流サブモジュール。必要なファイルだけ csproj でリンクする |
-| `assets/Config/` | 同梱プリセット。配備時に config 配下へ、配備先に無いものだけコピーする（ユーザーが同名で上書き保存したものを戻さない） |
+| `assets/MToonMaid/` | 同梱プリセット。配備時に配備先の `MToonMaid\` へ、無いものだけコピーする（ユーザーが同名で上書き保存したものを戻さない） |
 | `docs/crc-porting-notes.md` | 実機で分かった CRC 固有の事情 |
 | `docs/loop.md` | `/loop` で第 7 段階まで進めるときの 1 回分の手順 |
 
@@ -58,4 +58,4 @@ COM3D2.5 版 `COM3D25.MToonMaid.Plugin` を CRC 3D 3（URP）へ移植するプ�
 - MToon を一度も有効にしていないキャラや背景の見た目・負荷を変えること
 - 男性キャラ・名前の無いモブの置き換え、COM3D2 / COM3D2.5 との同一バイナリ・同一リポジトリ化
 - CRC に無いギアメニュー・SceneEditor・MotionTimelineEditor との連携の追加
-- 再現が難しい機能をユーザーに確認せず外すこと。判断が必要なものは `docs/progress.md` に記録する
+- 再現が難しい機能を、`docs/progress.md` に理由を記録せずに外すこと
