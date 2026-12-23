@@ -53,7 +53,6 @@ MToon 本体のシェーダー（`MToon10`）は [UniVRM](https://github.com/vrm
 - 配備（ゲーム停止中のみ）: `dotnet build -p:GameDir="<ゲームフォルダ>" -p:Deploy=true`。同梱プリセットは配備先に無いものだけ置きます
 - シェーダーは `unity/Assets/Shaders/` にあり、`tools/build-shaders.ps1` で `assets/Shaders/mtoon_bundle` を作り直します（Unity 2022.3.62 が要ります）。バンドルは DLL に埋め込まれます
 - `MTEUtils/` はサブモジュールです。クローンは `git clone --recursive` で行ってください
-- 移植の経緯と CRC 3D 3 固有の事情は `docs/` にあります
 - [「2Dアニメ」の作画を実機で比較する手順と採点基準](docs/2d-anime-scoring.md)
 
 ### リリース
