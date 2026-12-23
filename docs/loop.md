@@ -6,7 +6,7 @@
 
 ## 1 回分の手順
 
-1. `CLAUDE.md`・`docs/progress.md`・`docs/roadmap.md`・`git log --oneline -10` を読み、今の段階と次の 1 歩を決める。会話の記憶より `progress.md` と git を信じる
+1. `D:\CRC 3D 3\work\docs\repos\CRC3D3.MToonMaid.Plugin.md`・`docs/progress.md`・`docs/roadmap.md`・`git log --oneline -10` を読み、今の段階と次の 1 歩を決める。会話の記憶より `progress.md` と git を信じる
 2. 次の 1 歩は下の表のどれか 1 つ:
 
 | 今の状態 | 次の 1 歩 |
@@ -20,7 +20,7 @@
 
 ## 実機確認
 
-- `crc3d3-devbridge:restart-verify` に従う。ゲームの終了・再起動・配備・ロードは確認なしでよい（`CLAUDE.md` の事前の許可）。ロードするのは更新日時が最新のセーブで、ゲーム内ではセーブしない
+- `crc3d3-devbridge:restart-verify` に従う。ゲームの終了・再起動・配備・ロードは確認なしでよい（`D:\CRC 3D 3\work\docs\repos\CRC3D3.MToonMaid.Plugin.md` の事前の許可）。ロードするのは更新日時が最新のセーブで、ゲーム内ではセーブしない
 - ゲームが前面に無いとキー入力が届かない。ウィンドウの開閉やボタンの代わりに、`eval_csharp` からプラグインの処理を直接呼ぶ（第 1 段階の確かめ方は `crc-porting-notes.md`）
 - 見た目は `screenshot` で、MToon にしたキャラとゲーム本来の描画を並べて比べる。比べた画像はリポジトリに入れない
 - 確認の前に `BepInEx\config\MToonMaid.xml` と `BepInEx\config\MToonMaid\` を控え、確認の後に戻す
