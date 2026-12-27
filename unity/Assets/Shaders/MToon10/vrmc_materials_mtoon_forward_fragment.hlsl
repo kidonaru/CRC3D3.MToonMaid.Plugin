@@ -63,9 +63,8 @@ half CrcCel_SkinEdge(const MToonInput input, half3 lightDir, float gap)
 
     const float depth = -TransformWorldToView(input.positionWS).z;
     const float px = abs(UNITY_MATRIX_P._m11) * size.y * 0.5 / max(depth, 0.01);
-    const float width = min(9.0, px * 0.0046) * lerp(0.38, 1.0, key) * (face ? 0.72 : 1.0);
-    // 顔の輪郭は投影先の上下反転に合わせて外側を探す。
-    const float2 dir = normal * float2(1, face ? -_ProjectionParams.x : -1);
+    const float width = min(9.0, px * 0.0046) * lerp(0.38, 1.0, key) * (face ? 0.72 : 0.9);
+    const float2 dir = normal * float2(1, -_ProjectionParams.x);
     const float2 at = pixel + dir * width;
     const float2 nearPart = CrcCel_PartAt(at - dir * 0.45, size);
     const float2 farPart = CrcCel_PartAt(at + dir * 0.45, size);
