@@ -30,45 +30,46 @@ struct MToonInput
     half4 hiTexColor;
 };
 
-inline half4 CrcCel_HairBrush(float2 uv, float2 uvDx, float2 uvDy)
-{
-    // 光沢マップを毛束ごとに拾い、縦に抜ける筆跡の位置を髪に固定する。
-    const float columns = 62.0;
-    const float column = floor(uv.x * columns);
-    const float variation = sin(column * 13.731 + 0.8);
-    const float weight = 0.5 + 0.5 * cos(column * 27.45 + 0.3);
-    const float center = (column + 0.45 + 0.14 * variation) / columns;
-    const float x = uv.x - center;
-    const float y = uv.y + variation * 0.012;
-    const float row = floor(y * 100.0 + 0.5);
-    const float width = lerp(0.00046, 0.002668, weight * weight);
-    const float lengthY = 0.00705 + 0.00376 * weight;
-    const float aa = clamp(length(float2(uvDx.x, uvDy.x)), 0.00025, 0.004);
-    half4 mark = 0;
-    [unroll]
-    for (int i = -1; i <= 1; ++i)
-    {
-        const float v = (row + i) * 0.01;
-        const half4 guide = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, float2(center, v), uvDx, uvDy);
-        const float t = (y - v) / lengthY;
-        const float broad = abs(x + 0.0008 * variation * t) - width * (1.0 - t * t);
-        const float s = (t - 0.25) * 1.55;
-        const float fine = abs(x - width - 0.0026) - 0.0011 * (1.0 - s * s);
-        const float stroke = 1.0 - smoothstep(-aa * 0.65, aa * 0.65, min(broad, fine + (1.0 - weight) * 0.003));
-        const half alpha = stroke * smoothstep(0.32h, 0.70h, guide.a);
-        if (alpha > mark.a)
-        {
-            mark = half4(guide.rgb, alpha);
-        }
-    }
-    return mark;
-}
-
-inline half CrcCel_HairWave(float3 positionWS)
+inline half CrcCel_WaveAroundHead(float3 positionWS)
 {
     const float3 p = positionWS - _FaceHalfCenter.xyz;
     const float angle = atan2(dot(p, cross(_FaceHalfUp.xyz, _FaceHalfForward.xyz)), dot(p, _FaceHalfForward.xyz) + 1e-5);
     return 0.5 + 0.12 * sin(3 * angle + 0.3) + 0.24 * sin(7 * angle - 2.0) + 0.14 * sin(13 * angle + 0.5);
+}
+
+inline half4 CrcCel_HairStreaks(float2 uv, float2 uvDx, float2 uvDy)
+{
+    const float across = uv.x / _CelHairMarkSpacing;
+    const float shift = 2 * sin(across * 0.5);
+    half4 sum = 0;
+    float total = 0;
+    [unroll]
+    for (int i = -8; i <= 8; ++i)
+    {
+        const float weight = 1 - 0.01 * i * i;
+        const half4 mark = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, uv + float2(0, (i + shift) * _CelHairMarkSpacing), uvDx, uvDy);
+        sum += half4(mark.rgb * mark.a, mark.a) * weight;
+        total += weight;
+    }
+    const half threshold = 0.22 * (1 + 0.15 * sin(across * 0.76 + 0.7) * sin(across * 0.29));
+    return half4(sum.rgb / max(sum.a, 0.001h), smoothstep(threshold, threshold + 0.12h, sum.a / total));
+}
+
+inline half4 CrcCel_HairHighlight(const MToonInput input, float2 uvDx, float2 uvDy)
+{
+    const float strength = _CelTone * _HairFlatness;
+    const float scatter = _FaceHalfCenter.w > 0 ? _CelHairScatter * strength : 0;
+    const float wave = CrcCel_WaveAroundHead(input.positionWS);
+    const float2 uv = input.uv + float2(0, scatter * 0.015 * (wave - 0.5));
+    const float pixelMeters = -2 * TransformWorldToView(input.positionWS).z / (abs(UNITY_MATRIX_P._m11) * _ScaledScreenParams.y);
+    const float streakVisibility = 1 - smoothstep(0.0009, 0.0014, pixelMeters);
+    const float streaks = smoothstep(0, 0.7h, strength) * _CelHairBrush * streakVisibility;
+    half4 highlight = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, uv, uvDx, uvDy);
+    UNITY_BRANCH
+    if (streaks > 0)
+        highlight = lerp(highlight, CrcCel_HairStreaks(uv, uvDx, uvDy), streaks);
+    highlight.a *= lerp(1, smoothstep(0.50, 0.75, wave), scatter);
+    return highlight;
 }
 
 inline void MToon_PrefetchTextures(inout MToonInput input)
@@ -85,15 +86,14 @@ inline void MToon_PrefetchTextures(inout MToonInput input)
         input.shadingShift = _ShadingShiftFactor;
     }
     input.shadowTexColor = input.isSclera ? input.scleraColor : MTOON_SAMPLE_TEXTURE2D_GRAD(_ShadowTex, input.uv, uvDx, uvDy).rgb;
-    const float scatter = _FaceHalfCenter.w > 0 ? _CelHairScatter * _CelTone * _HairFlatness : 0;
-    const float wave = scatter > 0 ? CrcCel_HairWave(input.positionWS) : 0.5;
-    input.hiTexColor = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, input.uv + float2(0, scatter * 0.015 * (wave - 0.5)), uvDx, uvDy);
-    input.hiTexColor.a *= lerp(1, smoothstep(0.50, 0.75, wave), scatter);
     UNITY_BRANCH
     if (_CelTone * _HairFlatness > 0)
     {
-        input.hiTexColor = lerp(input.hiTexColor, CrcCel_HairBrush(input.uv, uvDx, uvDy),
-            smoothstep(0, 0.7h, _CelTone * _HairFlatness) * _CelHairBrush);
+        input.hiTexColor = CrcCel_HairHighlight(input, uvDx, uvDy);
+    }
+    else
+    {
+        input.hiTexColor = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, input.uv, uvDx, uvDy);
     }
 }
 
@@ -471,6 +471,23 @@ inline half CrcCel_HairCoverage(float2 at, float2 size, float2 part, half earWei
     return coverage;
 }
 
+inline half CrcCel_ClearanceToHair(float2 at, float2 beyond, float2 size, float tail)
+{
+    if (tail > 0 && CrcCel_PartAt(at, size).x == CrcCel_ClothId)
+    {
+        half clear = 0;
+        [unroll]
+        for (int i = 1; i <= 4; ++i)
+        {
+            const float next = CrcCel_PartAt(at + beyond * (0.25 * i), size).x;
+            clear += 0.25h * (next == 0 || next == CrcCel_ClothId);
+        }
+        return clear;
+    }
+    const float farPart = CrcCel_PartAt(at + beyond, size).x;
+    return farPart == 0 || (tail > 0 && farPart == CrcCel_ClothId);
+}
+
 inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
 {
     const float radius = _FaceHalfCenter.w;
@@ -507,19 +524,7 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
                             float2(sign(radial.x), 0.22), tail);
     const float2 sampleAt = pixel + dir * outerWidth;
     const float2 beyond = dir * min(px * 0.06, 36.0);
-    const float farPart = CrcCel_PartAt(sampleAt + beyond, size).x;
-    half clear = farPart == 0 || (tail > 0 && farPart == CrcCel_ClothId);
-    if (tail > 0 && CrcCel_PartAt(sampleAt, size).x == CrcCel_ClothId)
-    {
-        clear = 0;
-        [unroll]
-        for (int i = 1; i <= 4; ++i)
-        {
-            const float next = CrcCel_PartAt(sampleAt + beyond * (0.25 * i), size).x;
-            clear += 0.25h * (next == 0 || next == CrcCel_ClothId);
-        }
-    }
-    const half edge = CrcCel_HairCoverage(sampleAt, size, part, 0, true, tail) * clear;
+    const half edge = CrcCel_HairCoverage(sampleAt, size, part, 0, true, tail) * CrcCel_ClearanceToHair(sampleAt, beyond, size, tail);
 
     // パーツの内側では縦に流れる境界を選び、毛先へ向けて細くする。
     const float t = (height - 0.33) / 0.61;

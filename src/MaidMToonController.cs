@@ -48,6 +48,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private readonly List<Material> _materials = new List<Material>();
         private readonly List<int> _removeBuffer = new List<int>();
         private readonly HashSet<int> _seen = new HashSet<int>();
+        private readonly Dictionary<(int mesh, int index), float> _hairMarkSpacings = new Dictionary<(int mesh, int index), float>();
         private bool _scanRequested = true;
         private bool _wasBusy;
         private int _framesSinceScan;
@@ -485,6 +486,8 @@ namespace CRC3D3.MToonMaid.Plugin
                             continue;
                         _seen.Add(material.GetInstanceID());
                         ScanMaterial(material, skin, renderer.GetInstanceID(), index, active, group, resolved);
+                        if (group == PartGroup.Hair && material.shader == _converter.MToonShader && _entries.ContainsKey(material.GetInstanceID()))
+                            material.SetFloat(MToonProps.CelHairMarkSpacing, GetHairMarkSpacing(renderer, index));
                         if (active && PartGroupRules.UsesRendererShadow(group)
                             && material.shader == _converter.MToonShader && _entries.ContainsKey(material.GetInstanceID()))
                             _faceShadowMaterials.Add(material);
@@ -563,6 +566,20 @@ namespace CRC3D3.MToonMaid.Plugin
                 _unsupportedReported.Remove(material.GetInstanceID());
                 ReportFailure(material, exception);
             }
+        }
+
+        private float GetHairMarkSpacing(Renderer renderer, int index)
+        {
+            var mesh = (renderer as SkinnedMeshRenderer)?.sharedMesh;
+            if (mesh == null || !mesh.isReadable || index >= mesh.subMeshCount)
+                return HairMarkSpacing.DefaultV;
+            var key = (mesh.GetInstanceID(), index);
+            if (!_hairMarkSpacings.TryGetValue(key, out var spacing))
+            {
+                spacing = HairMarkSpacing.Compute(mesh.vertices, mesh.uv, mesh.GetTriangles(index));
+                _hairMarkSpacings.Add(key, spacing);
+            }
+            return spacing;
         }
 
         private static Color HairBaseColor(TBodySkin skin)

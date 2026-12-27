@@ -453,7 +453,7 @@ namespace CRC3D3.MToonMaid.Plugin
                     shown.celHairDetail, 0f, 2f, _default.celHairDetail, (s, v) => s.celHairDetail = v);
                 Slider(view, GroupSettingKeys.CelHairShine, "髪の光沢", "元絵の明るい部分に加える光沢",
                     shown.celHairShine, 0f, 2f, _default.celHairShine, (s, v) => s.celHairShine = v);
-                Slider(view, GroupSettingKeys.CelHairBrush, "光沢の形", "光沢を毛束に合わせた形に整える",
+                Slider(view, GroupSettingKeys.CelHairBrush, "光沢の形", "横につながる光沢を、毛流れに沿う細い筋にする",
                     shown.celHairBrush, 0f, 1f, _default.celHairBrush, (s, v) => s.celHairBrush = v);
                 Slider(view, GroupSettingKeys.CelHairScatter, "光沢のばらつき", "光沢を間引いて位置をずらし、頭を囲む帯に見せない",
                     shown.celHairScatter, 0f, 1f, _default.celHairScatter, (s, v) => s.celHairScatter = v);
