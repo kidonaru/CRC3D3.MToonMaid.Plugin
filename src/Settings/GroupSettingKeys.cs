@@ -50,6 +50,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string CelHairEdge = "celHairEdge";
         public const string CelHairRecess = "celHairRecess";
         public const string CelHairOverlap = "celHairOverlap";
+        public const string CelHairRoot = "celHairRoot";
         public const string CelHairLine = "celHairLine";
         public const string CelHairFade = "celHairFade";
         public const string CelClothFilter = "celClothFilter";
@@ -101,7 +102,7 @@ namespace CRC3D3.MToonMaid.Plugin
             CelElbowBlush, CelForearmBlush, CelThighBlush, CelKneeBlush, CelNoseFlat, CelNoseTip,
             CelFaceEdge, CelFaceShadow, CelHairTint, CelHairStroke, CelHairDetail,
             CelHairShine, CelHairBrush, CelHairScatter, CelHairKey, CelHairBounce, CelHairEdge,
-            CelHairRecess, CelHairOverlap, CelHairLine, CelHairFade, CelClothFilter, CelClothDark, CelClothPale,
+            CelHairRecess, CelHairOverlap, CelHairRoot, CelHairLine, CelHairFade, CelClothFilter, CelClothDark, CelClothPale,
             CelFrill, CelClothFold, CelClothSeam, CelClothEdge, CelSheerProtect,
             CelSockDark, CelSockLeg, CelSockOpaque,
             RimColor, RimFresnelPowerScale, RimLiftOffset, RimLightingMix,
@@ -163,6 +164,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 case CelHairEdge:
                 case CelHairRecess:
                 case CelHairOverlap:
+                case CelHairRoot:
                 case CelHairLine:
                 case CelHairFade:
                     return group == PartGroup.Hair;

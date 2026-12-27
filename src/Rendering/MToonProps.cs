@@ -82,6 +82,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string CelHairEdge = "_CelHairEdge";
         public const string CelHairRecess = "_CelHairRecess";
         public const string CelHairOverlap = "_CelHairOverlap";
+        public const string CelHairRoot = "_CelHairRoot";
         public const string CelClothFilter = "_CelClothFilter";
         public const string CelClothDark = "_CelClothDark";
         public const string CelClothPale = "_CelClothPale";

@@ -66,10 +66,16 @@ half CrcCel_SkinEdge(const MToonInput input, half3 lightDir, float gap)
     const float width = min(9.0, px * 0.0046) * lerp(0.38, 1.0, key) * (face ? 0.72 : 0.9);
     const float2 dir = normal * float2(1, -_ProjectionParams.x);
     const float2 at = pixel + dir * width;
-    const float2 nearPart = CrcCel_PartAt(at - dir * 0.45, size);
-    const float2 farPart = CrcCel_PartAt(at + dir * 0.45, size);
-    const half edge = 0.5h * ((LinearEyeDepth(abs(nearPart.y), _ZBufferParams) > depth + gap)
-                           + (LinearEyeDepth(abs(farPart.y), _ZBufferParams) > depth + gap));
+    const float2 along = 2 * float2(-dir.y, dir.x);
+    half edge = 0;
+    [unroll]
+    for (int i = -1; i <= 1; ++i)
+    {
+        const float2 nearPart = CrcCel_PartAt(at + i * along - dir * 0.45, size);
+        const float2 farPart = CrcCel_PartAt(at + i * along + dir * 0.45, size);
+        edge += (0.25h - 0.125h * abs(i)) * ((LinearEyeDepth(abs(nearPart.y), _ZBufferParams) > depth + gap)
+                                           + (LinearEyeDepth(abs(farPart.y), _ZBufferParams) > depth + gap));
+    }
     return edge * saturate(width) * lerp(0.16h, 1.0h, key) * (1 - smoothstep(0.37h, 0.7h, facing));
 }
 
@@ -328,8 +334,10 @@ half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, float3 positionWS, half g
     const half4 l1 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv - outer);
     const half4 r0 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + inner);
     const half4 r1 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + outer);
-    const half a = dot(l0.rgb * l0.a + l1.rgb * l1.a, luma) * 0.5h;
-    const half b = dot(r0.rgb * r0.a + r1.rgb * r1.a, luma) * 0.5h;
+    // 元絵の光沢の縁は毛束の境目ではないため、地色より明るい分を除いて左右を比べる。
+    const half ceiling = dot(flat, luma) + 0.02h;
+    const half a = min(ceiling, dot(l0.rgb * l0.a + l1.rgb * l1.a, luma) * 0.5h);
+    const half b = min(ceiling, dot(r0.rgb * r0.a + r1.rgb * r1.a, luma) * 0.5h);
     const half ratio = min(a, b) / max(max(a, b), 0.001h);
     const half boundary = 1 - smoothstep(0.03h, 0.83h, ratio);
 
@@ -357,6 +365,18 @@ half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, float3 positionWS, half g
     const half3 paint = lerp(pigment, fill, smoothstep(0, 0.75h, dark) * (1 - _CelHairBase.a) * _CelHairTint);
     const half3 hair = lerp(paint, CrcCel_Highlight(paint), 0.22h * shine * _CelHairShine * gloss);
     return lerp(hair, _OutlineColor.rgb, saturate(stroke) * (1 - CrcCel_BackHairFade(positionWS)));
+}
+
+half3 CrcCel_HairRoot(half3 hair, float3 positionWS)
+{
+    if (_FaceHalfCenter.w <= 0)
+        return hair;
+    const float height = dot(positionWS - _FaceHalfCenter.xyz, _FaceHalfUp.xyz) / _FaceHalfCenter.w;
+    const half root = _CelHairRoot * saturate((height + 0.1) / 1.5);
+    const half tip = _CelHairRoot * saturate((-0.1 - height) / 1.1);
+    const half peak = max(hair.r, max(hair.g, hair.b));
+    const half vivid = saturate(1.4h * (1 - min(hair.r, min(hair.g, hair.b)) / max(peak, 0.001h)));
+    return max(0, lerp(peak, hair, 1 - 0.26h * vivid * root + 0.08h * tip)) * (1 + 0.2h * root);
 }
 
 half3 CrcCel_HairShadeTint(half3 hair)
@@ -502,6 +522,7 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
             const half streak = lerp(1, mtoonInput.hiTexColor.a, _CelHairBrush);
             mtoonInput.hiTexColor.a *= gloss;
             flat = lerp(flat, CrcCel_Hair(flat, litColor.rgb, uv, input.positionWS, gloss * streak), _CelTone);
+            flat = lerp(flat, CrcCel_HairRoot(flat, input.positionWS), _CelTone);
             half shade = CrcCel_HairBehindHead(mtoonInput) * _CelHairRecess;
             UNITY_BRANCH
             if (_CelHairOverlap > 0)

@@ -93,6 +93,7 @@ half _CelHairEdge;
 half _CelHairScatter;
 half _CelHairRecess;
 half _CelHairOverlap;
+half _CelHairRoot;
 float _CelHairMarkSpacing;
 half _CelClothFilter;
 half _CelClothDark;

@@ -467,6 +467,8 @@ namespace CRC3D3.MToonMaid.Plugin
                     shown.celHairRecess, 0f, 2f, _default.celHairRecess, (s, v) => s.celHairRecess = v);
                 Slider(view, GroupSettingKeys.CelHairOverlap, "髪の重なりの影", "手前の毛束の脇に、後ろの毛束へ落ちる影を入れる",
                     shown.celHairOverlap, 0f, 2f, _default.celHairOverlap, (s, v) => s.celHairOverlap = v);
+                Slider(view, GroupSettingKeys.CelHairRoot, "根元の淡さ", "根元を淡く、毛先を鮮やかにして、髪の色に変化をつける",
+                    shown.celHairRoot, 0f, 2f, _default.celHairRoot, (s, v) => s.celHairRoot = v);
                 Slider(view, GroupSettingKeys.CelHairLine, "毛束の線幅補正", "前髪や横髪などに合わせて線を細くする",
                     shown.celHairLine, 0f, 1f, _default.celHairLine, (s, v) => s.celHairLine = v);
                 Slider(view, GroupSettingKeys.CelHairFade, "後ろ髪の線抜き", "後ろ髪が重なる内側の線を減らす",

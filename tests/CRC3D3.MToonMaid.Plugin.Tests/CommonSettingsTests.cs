@@ -98,6 +98,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             g.celHairEdge = 0.4f;
             g.celHairRecess = 0.4f;
             g.celHairOverlap = 0.4f;
+            g.celHairRoot = 0.4f;
             g.celHairLine = 0.4f;
             g.celHairFade = 0.4f;
             g.celClothFilter = 0.4f;

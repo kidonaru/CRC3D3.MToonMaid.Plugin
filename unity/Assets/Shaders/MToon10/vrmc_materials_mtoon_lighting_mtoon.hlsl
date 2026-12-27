@@ -37,7 +37,7 @@ inline half CrcCel_WaveAroundHead(float3 positionWS)
     return 0.5 + 0.12 * sin(3 * angle + 0.3) + 0.24 * sin(7 * angle - 2.0) + 0.14 * sin(13 * angle + 0.5);
 }
 
-inline half4 CrcCel_HairStreaks(float2 uv, float2 uvDx, float2 uvDy)
+inline half4 CrcCel_HairStreaks(float2 uv, float2 uvDx, float2 uvDy, half blur)
 {
     const float across = uv.x / _CelHairMarkSpacing;
     const float shift = 2 * sin(across * 0.5);
@@ -52,7 +52,8 @@ inline half4 CrcCel_HairStreaks(float2 uv, float2 uvDx, float2 uvDy)
         total += weight;
     }
     const half threshold = 0.22 * (1 + 0.15 * sin(across * 0.76 + 0.7) * sin(across * 0.29));
-    return half4(sum.rgb / max(sum.a, 0.001h), smoothstep(threshold, threshold + 0.12h, sum.a / total));
+    const half streak = lerp(smoothstep(threshold, threshold + 0.12h, sum.a / total), saturate(1.2h * sum.a / total), blur);
+    return half4(sum.rgb / max(sum.a, 0.001h), streak);
 }
 
 inline half4 CrcCel_HairHighlight(const MToonInput input, float2 uvDx, float2 uvDy)
@@ -62,12 +63,11 @@ inline half4 CrcCel_HairHighlight(const MToonInput input, float2 uvDx, float2 uv
     const float wave = CrcCel_WaveAroundHead(input.positionWS);
     const float2 uv = input.uv + float2(0, scatter * 0.015 * (wave - 0.5));
     const float pixelMeters = -2 * TransformWorldToView(input.positionWS).z / (abs(UNITY_MATRIX_P._m11) * _ScaledScreenParams.y);
-    const float streakVisibility = 1 - smoothstep(0.0009, 0.0014, pixelMeters);
-    const float streaks = smoothstep(0, 0.7h, strength) * _CelHairBrush * streakVisibility;
+    const float streaks = smoothstep(0, 0.7h, strength) * _CelHairBrush;
     half4 highlight = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, uv, uvDx, uvDy);
     UNITY_BRANCH
     if (streaks > 0)
-        highlight = lerp(highlight, CrcCel_HairStreaks(uv, uvDx, uvDy), streaks);
+        highlight = lerp(highlight, CrcCel_HairStreaks(uv, uvDx, uvDy, smoothstep(0.0009, 0.0014, pixelMeters)), streaks);
     highlight.a *= lerp(1, smoothstep(0.50, 0.75, wave), scatter);
     return highlight;
 }
@@ -314,10 +314,11 @@ inline half GetMToonLighting_Shade(const UnityLighting lighting, const MToonInpu
     if (MToon_IsForwardBasePass())
     {
         const half shadeInput = lerp(-1, 1, mtoon_linearstep(-1, 1, dotNL));
-        
+        const half softness = lerp(1.0 - shadeToony, 0.7h * fwidth(shadeInput), _CelCloth);
+
         const half nlShade = _UseShadowRateToon > 0.5
             ? GetMToonLighting_ShadowRate(dotNL)
-            : mtoon_linearstep(-1.0 + shadeToony, +1.0 - shadeToony, shadeInput + shadeShift);
+            : mtoon_linearstep(-softness, softness, shadeInput + shadeShift);
         const half toonShade = lerp(nlShade, 1, faceFrontWeight);
         return toonShade * lighting.directLightAttenuation.x;
     }
@@ -448,30 +449,30 @@ inline half CrcCel_InFrontOfPart(float2 here, float2 other, half earWeight)
     return other.x == 1 ? earWeight : 1.0h;
 }
 
-// パーツ番号や深度を混ぜず、境界の判定結果を二次Bスプラインで補間する。
-inline half CrcCel_HairCoverage(float2 at, float2 size, float2 part, half earWeight, bool outer, half clothWeight)
+inline half CrcCel_HairCoverage(float2 at, float2 along, float2 size, float2 part, half earWeight, bool outer, half clothWeight)
 {
-    const float2 f = frac(at);
-    const float2 lo = 0.5 * (1 - f) * (1 - f);
-    const float2 hi = 0.5 * f * f;
-    const float2 weights[3] = { lo, 1 - lo - hi, hi };
     half coverage = 0;
     [unroll]
-    for (int y = 0; y < 3; ++y)
+    for (int i = -2; i <= 2; ++i)
     {
+        const float2 center = at + 2 * i * along - 0.5;
+        const float2 corner = floor(center);
+        const float2 f = center - corner;
         [unroll]
-        for (int x = 0; x < 3; ++x)
+        for (int j = 0; j < 4; ++j)
         {
-            const float2 other = CrcCel_PartAt(at + float2(x - 1, y - 1), size);
+            const float2 tap = float2(j & 1, j >> 1);
+            const float2 other = CrcCel_PartAt(corner + tap, size);
             const half outside = other.x == CrcCel_ClothId && part.y < other.y ? clothWeight : (other.x == 0);
             const half hit = outer ? outside : CrcCel_InFrontOfPart(part, other, earWeight);
-            coverage += hit * weights[x].x * weights[y].y;
+            const float2 weight = lerp(1 - f, f, tap);
+            coverage += hit * weight.x * weight.y * (3 - abs(i)) / 9.0;
         }
     }
     return coverage;
 }
 
-inline half CrcCel_ClearanceToHair(float2 at, float2 beyond, float2 size, float tail)
+inline half CrcCel_ClearanceToHair(float2 at, float2 along, float2 beyond, float2 size, float tail)
 {
     if (tail > 0 && CrcCel_PartAt(at, size).x == CrcCel_ClothId)
     {
@@ -484,8 +485,14 @@ inline half CrcCel_ClearanceToHair(float2 at, float2 beyond, float2 size, float 
         }
         return clear;
     }
-    const float farPart = CrcCel_PartAt(at + beyond, size).x;
-    return farPart == 0 || (tail > 0 && farPart == CrcCel_ClothId);
+    half open = 0;
+    [unroll]
+    for (int j = -2; j <= 2; ++j)
+    {
+        const float farPart = CrcCel_PartAt(at + beyond + 2 * j * along, size).x;
+        open += (farPart == 0 || (tail > 0 && farPart == CrcCel_ClothId)) * (3 - abs(j)) / 9.0;
+    }
+    return open;
 }
 
 inline half CrcCel_HairBehindHead(const MToonInput input)
@@ -562,7 +569,9 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
     // 下側は左右の外周に沿わせ、毛先へ向けて細くする。
     const float lower = smoothstep(-1.58, -0.44, height) * smoothstep(0.17, 0.68, abs(outward.x));
     const float reach = max(taper, 0.82 * lower * saturate(1 - height));
-    const float baseWidth = px * 0.040 * lerp(0.70, 1.0, key);
+    const float lateral = dot(offset, cross(_FaceHalfUp.xyz, _FaceHalfForward.xyz));
+    const float swell = 1 + 0.35 * sin(3.7 * height + 1.7 * lateral);
+    const float baseWidth = px * 0.040 * lerp(0.70, 1.0, key) * swell;
     const float width = min(24.0, baseWidth * reach);
     // 長い髪は頭からの放射方向が下を向くため、毛先では左右に外周を探す。
     const float tail = 1 - smoothstep(-1.45, -0.55, height);
@@ -576,14 +585,15 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
     const float2 toPixel = float2(1, -_ProjectionParams.x);
     const float2 dir = lerp(outward * float2(1, smoothstep(-1.2, 0.0, height)),
                             float2(sign(radial.x), -0.22), tail) * toPixel;
+    const float2 along = float2(-dir.y, dir.x);
     const float2 sampleAt = pixel + dir * outerWidth;
     const float2 beyond = dir * min(px * 0.06, 36.0);
-    const half edge = CrcCel_HairCoverage(sampleAt, size, part, 0, true, tail) * CrcCel_ClearanceToHair(sampleAt, beyond, size, tail);
+    const half edge = CrcCel_HairCoverage(sampleAt, along, size, part, 0, true, tail) * CrcCel_ClearanceToHair(sampleAt, along, beyond, size, tail);
 
     // パーツの内側では縦に流れる境界を選び、毛先へ向けて細くする。
     const float t = (height - 0.33) / 0.61;
     const float upperWidth = min(24.0, baseWidth * taper) * 0.75 * saturate(1.0 - t * t) * smoothstep(0.15, 0.65, abs(outward.x));
-    const float sideLock = _CelSideHair * smoothstep(0.42, 0.78, abs(dot(offset, cross(_FaceHalfUp.xyz, _FaceHalfForward.xyz))));
+    const float sideLock = _CelSideHair * smoothstep(0.42, 0.78, abs(lateral));
     const float lowerWidth = width * 0.78 * sideLock * smoothstep(0.18, 0.55, abs(radial.x)) * (1 - smoothstep(-0.24, 0.20, height));
     const float innerWidth = max(upperWidth, lowerWidth);
     const float2 side = float2(sign(outward.x), 0.18) * toPixel;
@@ -592,7 +602,7 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
     // 耳がのぞく区間でも横髪の外縁の光をつなぐ。
     const float2 earOffset = float2(dot(offset, _FaceHalfForward.xyz), height + 0.30);
     const half earWeight = sideLock * (1 - smoothstep(0.32, 0.48, length(earOffset)));
-    const half inner = 0.78h * CrcCel_HairCoverage(innerAt, size, part, earWeight, false, 0)
+    const half inner = 0.78h * CrcCel_HairCoverage(innerAt, float2(-side.y, side.x), size, part, earWeight, false, 0)
                      * (across != part.x) * saturate(innerWidth);
     const half3 color = lerp(half3(0.75h, 0.96h, 1.15h), 1.0h, key);
     return max(edge * saturate(outerWidth), inner) * color * saturate(_HiRate * _HiRateScale * lerp(1.95, 2.9, key));
