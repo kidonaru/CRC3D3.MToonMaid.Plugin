@@ -63,6 +63,7 @@ Shader "CRC3D3/MToon10"
         [HideInInspector] _CelHairLineScale ("Cel Hair Line Scale", Float) = 1
         [HideInInspector] _CelHairBase ("Cel Hair Base", Color) = (0,0,0,0)
         [HideInInspector] _CelBackHair ("Cel Back Hair", Float) = 0
+        [HideInInspector] _CelHairFade ("Cel Hair Fade", Float) = 0
         [HideInInspector] _CelSideHair ("Cel Side Hair", Float) = 0
         _CelTone ("Cel Tone", Range(0, 1)) = 0
         _CelRedness ("Cel Redness", Range(0, 1)) = 1

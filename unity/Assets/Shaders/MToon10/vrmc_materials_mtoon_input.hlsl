@@ -26,6 +26,7 @@ MTOON_DECLARE_TEX2D_FLOAT(_HairShadowTex);
 CBUFFER_START(UnityPerMaterial)
 
 float4 _MainTex_ST;
+float4 _MainTex_TexelSize;
 float4 _HairShadowTex_TexelSize;
 float4 _ShadowRateToon_TexelSize;
 float4 _ToonRamp_TexelSize;
@@ -61,6 +62,7 @@ half _HairFlatness;
 half _CelHairLineScale;
 half4 _CelHairBase;
 half _CelBackHair;
+half _CelHairFade;
 half _CelSideHair;
 half _CelTone;
 half _CelRedness;
@@ -213,7 +215,7 @@ inline float CrcCel_BackHairFade(float3 positionWS)
     const float3 p = (positionWS - _FaceHalfCenter.xyz) / max(_FaceHalfCenter.w, 0.001);
     const float side = dot(p, cross(_FaceHalfUp.xyz, _FaceHalfForward.xyz));
     const float height = dot(p, _FaceHalfUp.xyz) + 0.26 * sin(11.0 * side) + 0.14;
-    return _CelBackHair * (1 - smoothstep(0.14, 0.73, abs(height)));
+    return _CelBackHair * _CelHairFade * (1 - smoothstep(0.14, 0.73, abs(height)));
 }
 
 

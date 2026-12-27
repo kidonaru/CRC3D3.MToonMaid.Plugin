@@ -56,7 +56,7 @@ namespace CRC3D3.MToonMaid.Plugin
         [DefaultValue(1f)] public float celHairOverlap = 1f;
         [DefaultValue(1f)] public float celHairRoot = 1f;
         [DefaultValue(1f)] public float celHairLine = 1f;
-        [DefaultValue(1f)] public float celHairFade = 1f;
+        [DefaultValue(0f)] public float celHairFade = 0f;
         [DefaultValue(1f)] public float celClothFilter = 1f;
         [DefaultValue(1f)] public float celClothDark = 1f;
         [DefaultValue(1f)] public float celClothPale = 1f;

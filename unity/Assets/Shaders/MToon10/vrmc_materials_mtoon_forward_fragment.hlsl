@@ -295,7 +295,38 @@ half3 CrcCel_Cloth(half3 source, float2 uv, out half foldShadow, inout half shad
     return lerp(flat * _Color.rgb, _OutlineColor.rgb, saturate(ink * 0.95h));
 }
 
-half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, half gloss)
+float CrcCel_HairLuma(float2 uv)
+{
+    return dot(_MainTex.SampleLevel(sampler_MainTex, uv, 0).rgb, float3(0.299, 0.587, 0.114));
+}
+
+half CrcCel_HairPen(float2 uv, float pixelWidth, float pixelMeters, float flatLuma)
+{
+    const float nearU = max(0.6 * pixelWidth, _MainTex_TexelSize.x);
+    const float nearV = max(0.6 * pixelWidth, 0.0006);
+    const float farU = max(2.5 * nearU, 0.001);
+    const float farV = max(1.5 * pixelWidth, 0.005);
+    const float left = 0.5 * (CrcCel_HairLuma(uv + float2(-nearU, -nearV)) + CrcCel_HairLuma(uv + float2(-nearU, nearV)));
+    const float right = 0.5 * (CrcCel_HairLuma(uv + float2(nearU, -nearV)) + CrcCel_HairLuma(uv + float2(nearU, nearV)));
+    const float2 farLeft = float2(CrcCel_HairLuma(uv + float2(-farU, -farV)), CrcCel_HairLuma(uv + float2(-farU, farV)));
+    const float2 farRight = float2(CrcCel_HairLuma(uv + float2(farU, -farV)), CrcCel_HairLuma(uv + float2(farU, farV)));
+    const float2 bright = max(farLeft, farRight);
+    const float2 dark = min(farLeft, farRight);
+    // 毛の向きに続かない段差は、光沢の縁や圧縮の粗なので除く。
+    const float2 rise = (farRight - farLeft) / max(bright, 0.001);
+    const float contrast = rise.x * rise.y > 0 ? min(abs(rise.x), abs(rise.y)) : 0;
+    // 元絵は毛束の外が黒く、光沢も描き込まれているので、そこには線を引かない。
+    const float ink = smoothstep(0.10, 0.35, contrast) * smoothstep(0.005, 0.010, min(dark.x, dark.y))
+                    * (1 - smoothstep(0.10, 0.18, max(bright.x, bright.y) - flatLuma));
+    const float rampNear = abs(right - left);
+    const float sharpness = rampNear / max(0.5 * abs(farRight.x + farRight.y - farLeft.x - farLeft.y), 1e-6);
+    const float slope = 0.5 * rampNear * pixelWidth / nearU;
+    const float offset = 0.5 * abs(left + right - 0.5 * (farLeft.x + farLeft.y + farRight.x + farRight.y));
+    return 0.7 * ink * smoothstep(0.35, 0.65, sharpness) * saturate(1.1 - offset / max(slope, 1e-6))
+         * (1 - smoothstep(0.0006, 0.0016, pixelMeters));
+}
+
+half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, float pixelMeters, half gloss)
 {
     // 毛束の両縁を画素幅で積分し、細い線にも中間の濃さを残す。
     const float pixelWidth = length(float2(ddx(uv.x), ddy(uv.x)));
@@ -315,12 +346,7 @@ half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, half gloss)
     const half b = min(ceiling, dot(r0.rgb * r0.a + r1.rgb * r1.a, luma) * 0.5h);
     const half ratio = min(a, b) / max(max(a, b), 0.001h);
     const half boundary = 1 - smoothstep(0.03h, 0.83h, ratio);
-
-    // 塗りの明暗差の片側にだけ細い線を入れ、同じ毛束に平行線が重なるのを防ぐ。
-    const half tip = smoothstep(0.05h, 0.13h, dot(l0.rgb - source, luma));
-    const half pen = tip * smoothstep(0.08h, 0.19h, a - b) * smoothstep(0.06h, 0.20h, b);
-    const half detail = pen * (1 - smoothstep(0.03h, 0.15h, contrast)) * (1 - 0.25h * _OutlineAccent);
-    const half stroke = max(1.13h * boundary * _CelHairStroke, detail * _CelHairDetail) * (1 - smoothstep(0.0026, 0.006, pixelWidth));
+    const half stroke = 1.13h * boundary * _CelHairStroke * (1 - smoothstep(0.0026, 0.006, pixelWidth));
     // 暗い髪の輪郭はほぼ黒なので、元絵から明暗を除いた色差を戻す。
     const half floorColor = min(_CelHairBase.r, min(_CelHairBase.g, _CelHairBase.b));
     const half dark = smoothstep(0.0h, 0.15h, floorColor) * (1 - smoothstep(0.25h, 0.45h, dot(_CelHairBase.rgb, luma)));
@@ -339,7 +365,9 @@ half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, half gloss)
     const half3 fill = floorColor + hue * (0.12h + 0.20h * chroma);
     const half3 paint = lerp(pigment, fill, smoothstep(0, 0.75h, dark) * (1 - _CelHairBase.a) * _CelHairTint);
     const half3 hair = lerp(paint, CrcCel_Highlight(paint), 0.22h * shine * _CelHairShine * gloss);
-    return lerp(hair, _OutlineColor.rgb, saturate(stroke) * (1 - _CelBackHair));
+    const half pen = saturate(CrcCel_HairPen(uv, pixelWidth, pixelMeters, dot(flat, luma)) * _CelHairDetail);
+    const half ink = _CelBackHair > 0 ? pen * (1 - _CelHairFade) : max(saturate(stroke), 0.6h * pen);
+    return lerp(hair, _OutlineColor.rgb, ink);
 }
 
 half3 CrcCel_HairRoot(half3 hair, float3 positionWS)
@@ -496,7 +524,7 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
             const half gloss = lerp(saturate(_CelHairBounce), 1, lit);
             const half streak = lerp(1, mtoonInput.hiTexColor.a, _CelHairBrush);
             mtoonInput.hiTexColor.a *= gloss;
-            flat = lerp(flat, CrcCel_Hair(flat, litColor.rgb, uv, gloss * streak), _CelTone);
+            flat = lerp(flat, CrcCel_Hair(flat, litColor.rgb, uv, CrcCel_PixelMeters(input.positionWS), gloss * streak), _CelTone);
             flat = lerp(flat, CrcCel_HairRoot(flat, input.positionWS), _CelTone);
             half shade = CrcCel_HairBehindHead(mtoonInput) * _CelHairRecess;
             UNITY_BRANCH

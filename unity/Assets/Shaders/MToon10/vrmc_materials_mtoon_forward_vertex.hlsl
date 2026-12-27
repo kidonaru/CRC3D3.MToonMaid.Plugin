@@ -43,7 +43,7 @@ Varyings MToonVertex(const Attributes v)
             const float taper = 0.85 * smoothstep(-0.14, 0.90, pressure) - 0.57;
             const float weight = 1 + _OutlineAccent * lerp(0.45 * pressure, taper, ink);
             float hairScale = lerp(1, _CelHairLineScale, _HairFlatness * _CelTone);
-            if (_CelBackHair * _HairFlatness * _CelTone > 0)
+            if (_CelBackHair * _CelHairFade * _HairFlatness * _CelTone > 0)
             {
                 // 外向きの輪郭を残し、重なった後ろ髪の内側だけ線を抜く。
                 const float3 offset = surface.positionWS.xyz - _FaceHalfCenter.xyz;

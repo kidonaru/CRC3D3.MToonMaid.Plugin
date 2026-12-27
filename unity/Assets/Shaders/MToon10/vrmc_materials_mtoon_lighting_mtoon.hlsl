@@ -37,6 +37,11 @@ inline half CrcCel_WaveAroundHead(float3 positionWS)
     return 0.5 + 0.12 * sin(3 * angle + 0.3) + 0.24 * sin(7 * angle - 2.0) + 0.14 * sin(13 * angle + 0.5);
 }
 
+inline float CrcCel_PixelMeters(float3 positionWS)
+{
+    return -2 * TransformWorldToView(positionWS).z / (abs(UNITY_MATRIX_P._m11) * _ScaledScreenParams.y);
+}
+
 inline half4 CrcCel_HairStreaks(float2 uv, float2 uvDx, float2 uvDy, float pixelMeters)
 {
     const float across = uv.x / _CelHairMarkSpacing;
@@ -66,7 +71,7 @@ inline half4 CrcCel_HairHighlight(const MToonInput input, float2 uvDx, float2 uv
     const float scatter = _FaceHalfCenter.w > 0 ? _CelHairScatter * strength : 0;
     const float wave = CrcCel_WaveAroundHead(input.positionWS);
     const float2 uv = input.uv + float2(0, scatter * 0.015 * (wave - 0.5));
-    const float pixelMeters = -2 * TransformWorldToView(input.positionWS).z / (abs(UNITY_MATRIX_P._m11) * _ScaledScreenParams.y);
+    const float pixelMeters = CrcCel_PixelMeters(input.positionWS);
     const float streaks = smoothstep(0, 0.7h, strength) * _CelHairBrush;
     half4 highlight = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, uv, uvDx, uvDy);
     UNITY_BRANCH
