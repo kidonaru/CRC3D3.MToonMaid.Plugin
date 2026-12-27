@@ -333,7 +333,9 @@ half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, float pixelMeters, half g
     const half3 luma = half3(0.299h, 0.587h, 0.114h);
     const half contrast = dot(source - flat, luma);
     const half light = smoothstep(-0.10h, 0.23h, contrast);
-    const float radius = min(0.0011 + (1.85 - 0.65 * light) * pixelWidth, 0.006) * _CelHairLineScale;
+    const float softWidth = pixelWidth * min(1, 0.0005 / pixelMeters);
+    const float thickness = min(0.0011 + (1.85 - 0.65 * light) * softWidth, 0.006) * _CelHairLineScale;
+    const float radius = max(thickness, 0.7 * pixelWidth);
     const float2 inner = float2(radius - min(0.45 * pixelWidth, 0.002), 0);
     const float2 outer = float2(2 * radius - inner.x, 0);
     const half4 l0 = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv - inner);
@@ -346,7 +348,7 @@ half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, float pixelMeters, half g
     const half b = min(ceiling, dot(r0.rgb * r0.a + r1.rgb * r1.a, luma) * 0.5h);
     const half ratio = min(a, b) / max(max(a, b), 0.001h);
     const half boundary = 1 - smoothstep(0.03h, 0.83h, ratio);
-    const half stroke = 1.13h * boundary * _CelHairStroke * (1 - smoothstep(0.0026, 0.006, pixelWidth));
+    const half stroke = 1.13h * boundary * _CelHairStroke * (thickness / radius) * (1 - smoothstep(0.0026, 0.006, pixelWidth));
     // 暗い髪の輪郭はほぼ黒なので、元絵から明暗を除いた色差を戻す。
     const half floorColor = min(_CelHairBase.r, min(_CelHairBase.g, _CelHairBase.b));
     const half dark = smoothstep(0.0h, 0.15h, floorColor) * (1 - smoothstep(0.25h, 0.45h, dot(_CelHairBase.rgb, luma)));
