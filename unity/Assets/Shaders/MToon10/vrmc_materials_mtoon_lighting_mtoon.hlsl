@@ -573,8 +573,9 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
     if (outerWidth < 0.25 || part.x < 3)
         return 0;
 
-    const float2 dir = lerp(outward * float2(1, -smoothstep(-1.2, 0.0, height)),
-                            float2(sign(radial.x), 0.22), tail);
+    const float2 toPixel = float2(1, -_ProjectionParams.x);
+    const float2 dir = lerp(outward * float2(1, smoothstep(-1.2, 0.0, height)),
+                            float2(sign(radial.x), -0.22), tail) * toPixel;
     const float2 sampleAt = pixel + dir * outerWidth;
     const float2 beyond = dir * min(px * 0.06, 36.0);
     const half edge = CrcCel_HairCoverage(sampleAt, size, part, 0, true, tail) * CrcCel_ClearanceToHair(sampleAt, beyond, size, tail);
@@ -585,7 +586,7 @@ inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
     const float sideLock = _CelSideHair * smoothstep(0.42, 0.78, abs(dot(offset, cross(_FaceHalfUp.xyz, _FaceHalfForward.xyz))));
     const float lowerWidth = width * 0.78 * sideLock * smoothstep(0.18, 0.55, abs(radial.x)) * (1 - smoothstep(-0.24, 0.20, height));
     const float innerWidth = max(upperWidth, lowerWidth);
-    const float2 side = float2(sign(outward.x), -0.18);
+    const float2 side = float2(sign(outward.x), 0.18) * toPixel;
     const float2 innerAt = pixel + side * innerWidth;
     const float across = CrcCel_PartAt(innerAt + side * min(px * 0.035, 21.0), size).x;
     // 耳がのぞく区間でも横髪の外縁の光をつなぐ。
