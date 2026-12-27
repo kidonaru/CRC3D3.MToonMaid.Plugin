@@ -488,6 +488,19 @@ inline half CrcCel_ClearanceToHair(float2 at, float2 beyond, float2 size, float 
     return farPart == 0 || (tail > 0 && farPart == CrcCel_ClothId);
 }
 
+inline half CrcCel_HairBehindHead(const MToonInput input)
+{
+    if (_FaceHalfCenter.w <= 0)
+        return 0;
+    const float3 up = _FaceHalfUp.xyz;
+    const float3 p = (input.positionWS - _FaceHalfCenter.xyz) / _FaceHalfCenter.w;
+    const float3 toEye = input.viewDirWS - up * dot(input.viewDirWS, up);
+    const float height = dot(p, up);
+    const float behind = -dot(p, toEye);
+    const float lateral = length(p - up * height + toEye * behind);
+    return smoothstep(0.36, 0.44, behind) * (1 - smoothstep(1.32, 1.48, lateral)) * (1 - smoothstep(-0.3, 0.3, height));
+}
+
 inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
 {
     const float radius = _FaceHalfCenter.w;

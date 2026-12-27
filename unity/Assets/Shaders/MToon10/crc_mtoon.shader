@@ -94,6 +94,7 @@ Shader "CRC3D3/MToon10"
         [HideInInspector] _CelHairBounce ("Cel HairBounce", Float) = 1
         [HideInInspector] _CelHairEdge ("Cel HairEdge", Float) = 1
         [HideInInspector] _CelHairScatter ("Cel HairScatter", Float) = 1
+        [HideInInspector] _CelHairRecess ("Cel HairRecess", Float) = 1
         [HideInInspector] _CelHairMarkSpacing ("Cel HairMarkSpacing", Float) = 0.003
         [HideInInspector] _CelClothFilter ("Cel ClothFilter", Float) = 1
         [HideInInspector] _CelClothDark ("Cel ClothDark", Float) = 1

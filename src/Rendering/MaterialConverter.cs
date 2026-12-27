@@ -119,6 +119,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 m.SetFloat(MToonProps.CelHairKey, Mathf.Clamp(settings.celHairKey, 0f, 2f));
                 m.SetFloat(MToonProps.CelHairBounce, Mathf.Clamp(settings.celHairBounce, 0f, 2f));
                 m.SetFloat(MToonProps.CelHairEdge, Mathf.Clamp(settings.celHairEdge, 0f, 2f));
+                m.SetFloat(MToonProps.CelHairRecess, Mathf.Clamp(settings.celHairRecess, 0f, 2f));
                 m.SetFloat(MToonProps.CelHairLineScale, Mathf.Lerp(1f, PartGroupRules.HairLineScale(backup.slotCategory), settings.celHairLine));
                 m.SetFloat(MToonProps.CelBackHair, backup.slotCategory == "hairR" ? Mathf.Clamp01(settings.celHairFade) : 0f);
                 var sideHair = backup.slotCategory == "hairF" || backup.slotCategory == "hairS" || backup.slotCategory == "hairS_2";

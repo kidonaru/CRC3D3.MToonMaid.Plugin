@@ -91,6 +91,7 @@ half _CelHairKey;
 half _CelHairBounce;
 half _CelHairEdge;
 half _CelHairScatter;
+half _CelHairRecess;
 float _CelHairMarkSpacing;
 half _CelClothFilter;
 half _CelClothDark;

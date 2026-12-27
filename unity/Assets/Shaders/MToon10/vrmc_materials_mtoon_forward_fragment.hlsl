@@ -360,6 +360,14 @@ half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, float3 positionWS, half g
     return lerp(hair, _OutlineColor.rgb, saturate(stroke) * (1 - CrcCel_BackHairFade(positionWS)));
 }
 
+half3 CrcCel_HairShadeTint(half3 hair)
+{
+    const half peak = max(hair.r, max(hair.g, hair.b));
+    const half3 ownHue = 0.70h * pow(max(hair, 0) / max(peak, 0.001h), 0.35h);
+    const half3 shadeColor = lerp(1, _ShadeColor.rgb, 1.5h);
+    return lerp(shadeColor, ownHue, 0.6h);
+}
+
 half3 CrcCel_FaceDetails(half3 skin, float2 uv, half3 viewDir)
 {
     // face001 の顔 UV 上で、鼻筋を横の肌でならし、鼻先だけを残す。
@@ -495,6 +503,7 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
             const half streak = lerp(1, mtoonInput.hiTexColor.a, _CelHairBrush);
             mtoonInput.hiTexColor.a *= gloss;
             flat = lerp(flat, CrcCel_Hair(flat, litColor.rgb, uv, input.positionWS, gloss * streak), _CelTone);
+            flat *= max(0, lerp(1, CrcCel_HairShadeTint(flat), CrcCel_HairBehindHead(mtoonInput) * _CelHairRecess * _CelTone));
         }
         mtoonInput.baseColor = lerp(litColor.rgb, flat, _HairFlatness);
         mtoonInput.litColor = mtoonInput.baseColor * _ToonRampLitColor.rgb;

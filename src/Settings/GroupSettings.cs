@@ -52,6 +52,7 @@ namespace CRC3D3.MToonMaid.Plugin
         [DefaultValue(1f)] public float celHairKey = 1f;
         [DefaultValue(1f)] public float celHairBounce = 1f;
         [DefaultValue(1f)] public float celHairEdge = 1f;
+        [DefaultValue(1f)] public float celHairRecess = 1f;
         [DefaultValue(1f)] public float celHairLine = 1f;
         [DefaultValue(1f)] public float celHairFade = 1f;
         [DefaultValue(1f)] public float celClothFilter = 1f;
@@ -189,6 +190,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 case GroupSettingKeys.CelHairKey: celHairKey = from.celHairKey; break;
                 case GroupSettingKeys.CelHairBounce: celHairBounce = from.celHairBounce; break;
                 case GroupSettingKeys.CelHairEdge: celHairEdge = from.celHairEdge; break;
+                case GroupSettingKeys.CelHairRecess: celHairRecess = from.celHairRecess; break;
                 case GroupSettingKeys.CelHairLine: celHairLine = from.celHairLine; break;
                 case GroupSettingKeys.CelHairFade: celHairFade = from.celHairFade; break;
                 case GroupSettingKeys.CelClothFilter: celClothFilter = from.celClothFilter; break;
