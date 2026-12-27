@@ -501,6 +501,46 @@ inline half CrcCel_HairBehindHead(const MToonInput input)
     return smoothstep(0.36, 0.44, behind) * (1 - smoothstep(1.32, 1.48, lateral)) * (1 - smoothstep(-0.3, 0.3, height));
 }
 
+inline half CrcCel_HairOverlap(const MToonInput input, float3 lightWS)
+{
+    const float radius = _FaceHalfCenter.w;
+    uint w, h;
+    _CrcHairSilhouette.GetDimensions(w, h);
+    if (radius <= 0 || w < 2 || h < 2)
+        return 0;
+    const float2 size = float2(w, h);
+    const float depth = -TransformWorldToView(input.positionWS).z;
+    const float px = radius * abs(UNITY_MATRIX_P._m11) * size.y * 0.5 / max(depth, 0.01);
+    float2 light = mul((float3x3)GetWorldToViewMatrix(), lightWS + 0.35 * _FaceHalfUp.xyz).xy;
+    light *= rsqrt(max(dot(light, light), 0.01));
+    const float2 dir = light * float2(1, -_ProjectionParams.x);
+    const float2 pixel = input.pixel * (size / _ScaledScreenParams.xy) - 0.5;
+    const float3 normal = mul((float3x3)GetWorldToViewMatrix(), input.normalWS);
+    const float selfSlope = max(0, -dot(normal.xy, light)) / max(normal.z, 0.2);
+    half shade = 0;
+    [unroll]
+    for (int i = 1; i <= 4; ++i)
+    {
+        const float reach = 0.03 * i;
+        const float2 at = pixel + dir * reach * px;
+        const float2 corner = floor(at);
+        const float2 f = at - corner;
+        half hit = 0;
+        [unroll]
+        for (int j = 0; j < 4; ++j)
+        {
+            const float2 tap = float2(j & 1, j >> 1);
+            const float2 other = CrcCel_PartAt(corner + tap, size);
+            const float gap = (depth - LinearEyeDepth(abs(other.y), _ZBufferParams)) / radius;
+            const float2 weight = lerp(1 - f, f, tap);
+            const bool hair = other.x >= 3 && other.x != CrcCel_ClothId && gap < 3;
+            hit += hair * saturate((gap - (selfSlope + 0.1) * reach - 0.008) * 167) * weight.x * weight.y;
+        }
+        shade = max(shade, hit);
+    }
+    return 0.7h * shade;
+}
+
 inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
 {
     const float radius = _FaceHalfCenter.w;

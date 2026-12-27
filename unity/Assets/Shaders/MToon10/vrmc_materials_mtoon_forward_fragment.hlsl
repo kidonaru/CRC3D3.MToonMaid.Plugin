@@ -503,7 +503,11 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
             const half streak = lerp(1, mtoonInput.hiTexColor.a, _CelHairBrush);
             mtoonInput.hiTexColor.a *= gloss;
             flat = lerp(flat, CrcCel_Hair(flat, litColor.rgb, uv, input.positionWS, gloss * streak), _CelTone);
-            flat *= max(0, lerp(1, CrcCel_HairShadeTint(flat), CrcCel_HairBehindHead(mtoonInput) * _CelHairRecess * _CelTone));
+            half shade = CrcCel_HairBehindHead(mtoonInput) * _CelHairRecess;
+            UNITY_BRANCH
+            if (_CelHairOverlap > 0)
+                shade = max(shade, CrcCel_HairOverlap(mtoonInput, unityLighting.directLightDirection) * _CelHairOverlap);
+            flat *= max(0, lerp(1, CrcCel_HairShadeTint(flat), shade * _CelTone));
         }
         mtoonInput.baseColor = lerp(litColor.rgb, flat, _HairFlatness);
         mtoonInput.litColor = mtoonInput.baseColor * _ToonRampLitColor.rgb;
