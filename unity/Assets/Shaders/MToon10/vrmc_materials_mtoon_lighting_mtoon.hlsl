@@ -581,7 +581,13 @@ inline half CrcCel_HairInFront(const MToonInput input, float2 toward, float maxR
     return saturate((min(taper * covered, longest) - before) / softness);
 }
 
-inline half CrcCel_BangsWedgeShadow(const MToonInput input, float2 surfaceRise)
+inline float2 CrcCel_ScreenDirection(float3 directionWS, float2 tilt)
+{
+    const float3 direction = mul((float3x3)GetWorldToViewMatrix(), directionWS);
+    return direction.xy - tilt * direction.z;
+}
+
+inline half CrcCel_BangsWedgeShadow(const MToonInput input, float2 surfaceRise, float2 tilt)
 {
     const float3 offset = (input.positionWS - _FaceHalfCenter.xyz) / _FaceHalfCenter.w;
     const float3 right = cross(_FaceHalfUp.xyz, _FaceHalfForward.xyz);
@@ -589,7 +595,7 @@ inline half CrcCel_BangsWedgeShadow(const MToonInput input, float2 surfaceRise)
     const float height = dot(offset, _FaceHalfUp.xyz);
     const float bangs = smoothstep(0.1, 0.5, dot(offset, _FaceHalfForward.xyz)) * smoothstep(0.05, 0.5, abs(lateral));
     const float width = 0.09 * bangs * (1 - smoothstep(0.35, 1.05, height)) * smoothstep(-0.2, 0.35, height);
-    const float2 outward = sign(lateral) * mul((float3x3)GetWorldToViewMatrix(), right).xy;
+    const float2 outward = sign(lateral) * CrcCel_ScreenDirection(right, tilt);
     half shade = 0;
     UNITY_BRANCH
     if (width > 0)
@@ -602,13 +608,15 @@ inline half CrcCel_HairOverlap(const MToonInput input, float3 lightWS)
     if (_FaceHalfCenter.w <= 0)
         return 0;
     const float3 normal = mul((float3x3)GetWorldToViewMatrix(), input.normalWS);
-    const float2 surfaceRise = -normal.xy / max(normal.z, 0.2);
-    float2 light = mul((float3x3)GetWorldToViewMatrix(), lightWS + 0.35 * _FaceHalfUp.xyz).xy;
+    const float3 position = TransformWorldToView(input.positionWS);
+    const float2 tilt = position.xy / position.z;
+    const float2 surfaceRise = -normal.xy / max(normal.z + dot(normal.xy, tilt), 0.2);
+    float2 light = CrcCel_ScreenDirection(lightWS + 0.35 * _FaceHalfUp.xyz, tilt);
     light *= rsqrt(max(dot(light, light), 0.01));
     half cast = CrcCel_HairInFront(input, light, 0.12, max(0, dot(surfaceRise, light)) + 0.1);
     UNITY_BRANCH
     if (cast < 1)
-        cast = max(cast, CrcCel_BangsWedgeShadow(input, surfaceRise));
+        cast = max(cast, CrcCel_BangsWedgeShadow(input, surfaceRise, tilt));
     return 0.7h * cast;
 }
 
