@@ -90,6 +90,7 @@ half _CelHairBrush;
 half _CelHairKey;
 half _CelHairBounce;
 half _CelHairEdge;
+half _CelHairScatter;
 half _CelClothFilter;
 half _CelClothDark;
 half _CelClothPale;

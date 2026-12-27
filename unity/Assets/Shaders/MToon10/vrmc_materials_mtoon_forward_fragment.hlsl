@@ -290,6 +290,31 @@ half3 CrcCel_Cloth(half3 source, float2 uv, out half foldShadow, inout half shad
     return lerp(flat * _Color.rgb, _OutlineColor.rgb, saturate(ink * 0.95h));
 }
 
+half3 CrcCel_HairInk(float2 uv)
+{
+    // 輪郭テクスチャは毛束の外が黒く、髪より解像度が低い。黒のにじみが段差になるため、明るい側だけを平均する。
+    uint w, h;
+    _OutlineTex.GetDimensions(w, h);
+    const float2 reach = 1.5 / float2(w, h);
+    const float2 offsets[5] = { float2(0, 0), float2(-1, -1), float2(1, -1), float2(-1, 1), float2(1, 1) };
+    half3 colors[5];
+    half peak = 0.001h;
+    [unroll]
+    for (int i = 0; i < 5; ++i)
+    {
+        colors[i] = MTOON_SAMPLE_TEXTURE2D(_OutlineTex, uv + offsets[i] * reach).rgb;
+        peak = max(peak, max(colors[i].r, max(colors[i].g, colors[i].b)));
+    }
+    half4 sum = 0;
+    [unroll]
+    for (int j = 0; j < 5; ++j)
+    {
+        const half value = max(colors[j].r, max(colors[j].g, colors[j].b));
+        sum += half4(colors[j], 1) * smoothstep(0.6h, 0.78h, value / peak);
+    }
+    return sum.rgb / max(sum.a, 0.001h);
+}
+
 half3 CrcCel_Hair(half3 flat, half3 source, float2 uv, float3 positionWS, half gloss)
 {
     // 毛束の両縁を画素幅で積分し、細い線にも中間の濃さを残す。
@@ -459,7 +484,7 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     if (_HairFlatness > 0)
     {
         // 髪の輪郭テクスチャには毛束の陰影が入っていない。透過は元の髪から取る。
-        const half3 ink = MTOON_SAMPLE_TEXTURE2D(_OutlineTex, uv).rgb;
+        const half3 ink = CrcCel_HairInk(uv);
         half3 flat = lerp(ink, 1, 0.15h) * _Color.rgb;
         UNITY_BRANCH
         if (_CelTone > 0)

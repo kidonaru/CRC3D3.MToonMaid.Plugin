@@ -115,6 +115,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 m.SetFloat(MToonProps.CelHairDetail, Mathf.Clamp(settings.celHairDetail, 0f, 2f));
                 m.SetFloat(MToonProps.CelHairShine, Mathf.Clamp(settings.celHairShine, 0f, 2f));
                 m.SetFloat(MToonProps.CelHairBrush, Mathf.Clamp01(settings.celHairBrush));
+                m.SetFloat(MToonProps.CelHairScatter, Mathf.Clamp01(settings.celHairScatter));
                 m.SetFloat(MToonProps.CelHairKey, Mathf.Clamp(settings.celHairKey, 0f, 2f));
                 m.SetFloat(MToonProps.CelHairBounce, Mathf.Clamp(settings.celHairBounce, 0f, 2f));
                 m.SetFloat(MToonProps.CelHairEdge, Mathf.Clamp(settings.celHairEdge, 0f, 2f));

@@ -92,6 +92,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
             g.celHairDetail = 0.4f;
             g.celHairShine = 0.4f;
             g.celHairBrush = 0.4f;
+            g.celHairScatter = 0.4f;
             g.celHairKey = 0.4f;
             g.celHairBounce = 0.4f;
             g.celHairEdge = 0.4f;

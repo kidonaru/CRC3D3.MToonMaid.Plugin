@@ -44,6 +44,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string CelHairDetail = "celHairDetail";
         public const string CelHairShine = "celHairShine";
         public const string CelHairBrush = "celHairBrush";
+        public const string CelHairScatter = "celHairScatter";
         public const string CelHairKey = "celHairKey";
         public const string CelHairBounce = "celHairBounce";
         public const string CelHairEdge = "celHairEdge";
@@ -97,7 +98,7 @@ namespace CRC3D3.MToonMaid.Plugin
             CelNail, CelBlush, CelShoulderBlush, CelScapulaBlush, CelUpperArmBlush,
             CelElbowBlush, CelForearmBlush, CelThighBlush, CelKneeBlush, CelNoseFlat, CelNoseTip,
             CelFaceEdge, CelFaceShadow, CelHairTint, CelHairStroke, CelHairDetail,
-            CelHairShine, CelHairBrush, CelHairKey, CelHairBounce, CelHairEdge,
+            CelHairShine, CelHairBrush, CelHairScatter, CelHairKey, CelHairBounce, CelHairEdge,
             CelHairLine, CelHairFade, CelClothFilter, CelClothDark, CelClothPale,
             CelFrill, CelClothFold, CelClothSeam, CelClothEdge, CelSheerProtect,
             CelSockDark, CelSockLeg, CelSockOpaque,
@@ -154,6 +155,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 case CelHairDetail:
                 case CelHairShine:
                 case CelHairBrush:
+                case CelHairScatter:
                 case CelHairKey:
                 case CelHairBounce:
                 case CelHairEdge:
