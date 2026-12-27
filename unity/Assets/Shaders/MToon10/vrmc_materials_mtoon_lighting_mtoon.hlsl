@@ -46,6 +46,13 @@ inline half4 CrcCel_HairStreaks(float2 uv, float2 uvDx, float2 uvDy, float pixel
 {
     const float across = uv.x / _CelHairMarkSpacing;
     const float shift = 2 * sin(across * 0.5);
+    half gloss = 0;
+    [unroll]
+    for (int j = -3; j <= 3; ++j)
+        gloss += MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, uv + float2(0, (j * 8 / 3.0 + shift) * _CelHairMarkSpacing), uvDx, uvDy).a;
+    UNITY_BRANCH
+    if (gloss < 0.05h)
+        return 0;
     half4 sum = 0;
     float total = 0;
     const float closeUpPixelMeters = 0.0007;
@@ -536,23 +543,40 @@ inline half CrcCel_HairInFront(const MToonInput input, float2 toward, float maxR
     half found = 0;
     float before = 0;
     float covered = 0;
+    int stride = steps > 24 ? 2 : 1;
+    int i = 1;
     [loop]
-    for (int i = 1; i <= steps && before < longest && (found < 1 || taper * covered < before + softness); ++i)
+    while (i <= steps && before < longest + stride - 1 && (found < 1 || taper * covered < before + softness))
     {
         const float reach = maxReach * i / longest;
         const float2 at = pixel + dir * reach * px;
         const float2 corner = floor(at);
         const float2 f = at - corner;
         const float2 uv = (corner + 1) / size;
-        const float4 part = _CrcHairSilhouette.GatherRed(sampler_PointClamp, uv) * 255;
         const float4 eyeDepth = 1 / (_ZBufferParams.z * _CrcHairDepth.GatherRed(sampler_PointClamp, uv) + _ZBufferParams.w);
         const float4 gap = (depth - eyeDepth) / radius;
-        const float4 hair = (part > 2.5) * (part < CrcCel_ClothId - 0.5) * (gap < 3);
-        const float4 weight = float4(1 - f.x, f.x, f.x, 1 - f.x) * float4(f.y, f.y, 1 - f.y, 1 - f.y);
-        const half hit = dot(hair * saturate((gap - surfaceSlope * reach - 0.008) * 400), weight);
+        const float4 nearer = saturate((gap - surfaceSlope * reach - 0.008) * 400) * (gap < 3);
+        half hit = 0;
+        UNITY_BRANCH
+        if (any(nearer))
+        {
+            const float4 part = _CrcHairSilhouette.GatherRed(sampler_PointClamp, uv) * 255;
+            const float4 hair = (part > 2.5) * (part < CrcCel_ClothId - 0.5);
+            const float4 weight = float4(1 - f.x, f.x, f.x, 1 - f.x) * float4(f.y, f.y, 1 - f.y, 1 - f.y);
+            hit = dot(hair * nearer, weight);
+        }
+        if (hit > 0 && stride > 1)
+        {
+            const int skipped = min(stride, i) - 1;
+            i -= skipped;
+            before -= skipped;
+            stride = 1;
+            continue;
+        }
         found = max(found, hit);
-        before += 1 - found;
+        before += (1 - found) * stride;
         covered += hit;
+        i += stride;
     }
     return saturate((min(taper * covered, longest) - before) / softness);
 }
@@ -581,8 +605,11 @@ inline half CrcCel_HairOverlap(const MToonInput input, float3 lightWS)
     const float2 surfaceRise = -normal.xy / max(normal.z, 0.2);
     float2 light = mul((float3x3)GetWorldToViewMatrix(), lightWS + 0.35 * _FaceHalfUp.xyz).xy;
     light *= rsqrt(max(dot(light, light), 0.01));
-    const half cast = CrcCel_HairInFront(input, light, 0.12, max(0, dot(surfaceRise, light)) + 0.1);
-    return 0.7h * max(cast, CrcCel_BangsWedgeShadow(input, surfaceRise));
+    half cast = CrcCel_HairInFront(input, light, 0.12, max(0, dot(surfaceRise, light)) + 0.1);
+    UNITY_BRANCH
+    if (cast < 1)
+        cast = max(cast, CrcCel_BangsWedgeShadow(input, surfaceRise));
+    return 0.7h * cast;
 }
 
 inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
