@@ -16,6 +16,7 @@ namespace CRC3D3.MToonMaid.Plugin
 
         private const int MaxSize = 512;
         private static readonly int TexelId = Shader.PropertyToID("_Texel");
+        private static readonly int SourceId = Shader.PropertyToID("_Source");
 
         private static Material _material;
         private static Harmony _harmony;
@@ -111,6 +112,7 @@ namespace CRC3D3.MToonMaid.Plugin
             });
             interior.filterMode = FilterMode.Bilinear;
             _material.SetVector(TexelId, new Vector4(1f / width, 1f / height));
+            _material.SetTexture(SourceId, source);
             Graphics.Blit(source, interior, _material, 0);
             Graphics.Blit(interior, fill.texture, _material, 1);
             RenderTexture.ReleaseTemporary(interior);

@@ -512,7 +512,7 @@ inline half CrcCel_HairBehindHead(const MToonInput input)
     return smoothstep(0.36, 0.44, behind) * (1 - smoothstep(1.32, 1.48, lateral)) * (1 - smoothstep(-0.3, 0.3, height));
 }
 
-inline half CrcCel_HairInFront(const MToonInput input, float2 toward, float maxReach, float surfaceSlope, const int steps)
+inline half CrcCel_HairInFront(const MToonInput input, float2 toward, float maxReach, float surfaceSlope)
 {
     const float radius = _FaceHalfCenter.w;
     uint w, h;
@@ -524,28 +524,32 @@ inline half CrcCel_HairInFront(const MToonInput input, float2 toward, float maxR
     const float px = radius * abs(UNITY_MATRIX_P._m11) * size.y * 0.5 / max(depth, 0.01);
     const float2 dir = toward * float2(1, -_ProjectionParams.x);
     const float2 pixel = input.pixel * (size / _ScaledScreenParams.xy) - 0.5;
+    const float taper = 4;
+    const int steps = clamp(ceil(maxReach * px * (1 + 1 / taper) / 1.5), 1, 48);
+    const float longest = steps / (1 + 1 / taper);
+    const float softness = 2.5;
     half found = 0;
-    [unroll]
-    for (int i = 1; i <= steps; ++i)
+    float before = 0;
+    float covered = 0;
+    [loop]
+    for (int i = 1; i <= steps && before < longest && (found < 1 || taper * covered < before + softness); ++i)
     {
-        const float reach = maxReach * i / steps;
+        const float reach = maxReach * i / longest;
         const float2 at = pixel + dir * reach * px;
         const float2 corner = floor(at);
         const float2 f = at - corner;
-        half hit = 0;
-        [unroll]
-        for (int j = 0; j < 4; ++j)
-        {
-            const float2 tap = float2(j & 1, j >> 1);
-            const float2 other = CrcCel_PartAt(corner + tap, size);
-            const float gap = (depth - LinearEyeDepth(abs(other.y), _ZBufferParams)) / radius;
-            const float2 weight = lerp(1 - f, f, tap);
-            const bool hair = other.x >= 3 && other.x != CrcCel_ClothId && gap < 3;
-            hit += hair * saturate((gap - surfaceSlope * reach - 0.008) * 167) * weight.x * weight.y;
-        }
+        const float2 uv = (corner + 1) / size;
+        const float4 part = _CrcHairSilhouette.GatherRed(sampler_PointClamp, uv) * 255;
+        const float4 eyeDepth = 1 / (_ZBufferParams.z * _CrcHairDepth.GatherRed(sampler_PointClamp, uv) + _ZBufferParams.w);
+        const float4 gap = (depth - eyeDepth) / radius;
+        const float4 hair = (part > 2.5) * (part < CrcCel_ClothId - 0.5) * (gap < 3);
+        const float4 weight = float4(1 - f.x, f.x, f.x, 1 - f.x) * float4(f.y, f.y, 1 - f.y, 1 - f.y);
+        const half hit = dot(hair * saturate((gap - surfaceSlope * reach - 0.008) * 400), weight);
         found = max(found, hit);
+        before += 1 - found;
+        covered += hit;
     }
-    return found;
+    return saturate((min(taper * covered, longest) - before) / softness);
 }
 
 inline half CrcCel_BangsWedgeShadow(const MToonInput input, float2 surfaceRise)
@@ -555,12 +559,12 @@ inline half CrcCel_BangsWedgeShadow(const MToonInput input, float2 surfaceRise)
     const float lateral = dot(offset, right);
     const float height = dot(offset, _FaceHalfUp.xyz);
     const float bangs = smoothstep(0.1, 0.5, dot(offset, _FaceHalfForward.xyz)) * smoothstep(0.05, 0.5, abs(lateral));
-    const float width = 0.14 * bangs * (1 - smoothstep(0.15, 1.05, height)) * smoothstep(-0.5, 0.0, height);
+    const float width = 0.09 * bangs * (1 - smoothstep(0.35, 1.05, height)) * smoothstep(-0.2, 0.35, height);
     const float2 outward = sign(lateral) * mul((float3x3)GetWorldToViewMatrix(), right).xy;
     half shade = 0;
     UNITY_BRANCH
     if (width > 0)
-        shade = CrcCel_HairInFront(input, outward, width, dot(surfaceRise, outward), 8);
+        shade = CrcCel_HairInFront(input, outward, width, dot(surfaceRise, outward));
     return shade;
 }
 
@@ -572,7 +576,7 @@ inline half CrcCel_HairOverlap(const MToonInput input, float3 lightWS)
     const float2 surfaceRise = -normal.xy / max(normal.z, 0.2);
     float2 light = mul((float3x3)GetWorldToViewMatrix(), lightWS + 0.35 * _FaceHalfUp.xyz).xy;
     light *= rsqrt(max(dot(light, light), 0.01));
-    const half cast = CrcCel_HairInFront(input, light, 0.12, max(0, dot(surfaceRise, light)) + 0.1, 4);
+    const half cast = CrcCel_HairInFront(input, light, 0.12, max(0, dot(surfaceRise, light)) + 0.1);
     return 0.7h * max(cast, CrcCel_BangsWedgeShadow(input, surfaceRise));
 }
 

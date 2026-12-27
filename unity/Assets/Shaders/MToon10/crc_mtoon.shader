@@ -270,7 +270,7 @@ Shader "CRC3D3/MToon10"
             AlphaToMask [_M_AlphaToMask]
             
             HLSLPROGRAM
-            #pragma target 3.5
+            #pragma target 4.5
             // multi_compile で受ける案は採らない。ゲームが実行中に付け外しするキーワードごとに変種が倍になる
             #pragma dynamic_branch_local _USE_HARAYURE
             #pragma dynamic_branch_local USE_NYURIN

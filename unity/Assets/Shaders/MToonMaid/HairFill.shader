@@ -9,6 +9,7 @@ Shader "Hidden/CRC3D3/MToonHairFill"
     #include "UnityCG.cginc"
 
     Texture2D _MainTex;
+    Texture2D _Source;
     SamplerState sampler_linear_clamp;
     float4 _Texel;
 
@@ -32,8 +33,6 @@ Shader "Hidden/CRC3D3/MToonHairFill"
             #pragma vertex vert_img
             #pragma fragment frag
 
-            static const float EdgeFallbackWeight = 0.001;
-
             float4 frag(v2f_img i) : SV_Target
             {
                 const float3 color = _MainTex.SampleLevel(sampler_linear_clamp, i.uv, 0).rgb;
@@ -50,8 +49,7 @@ Shader "Hidden/CRC3D3/MToonHairFill"
                         high = max(high, other);
                     }
                 }
-                const float interior = Peak(high - low) <= 0.02 * Peak(high) + 1.5 / 255 ? 1 : EdgeFallbackWeight;
-                return float4(color, 1) * interior * (Peak(color) > 2.0 / 255);
+                return float4(color, 1) * (Peak(high - low) <= 0.02 * Peak(high) + 1.5 / 255 && Peak(color) > 2.0 / 255);
             }
             ENDCG
         }
@@ -70,7 +68,8 @@ Shader "Hidden/CRC3D3/MToonHairFill"
                 [unroll]
                 for (int level = 0; level <= 6; ++level)
                     sum += _MainTex.SampleLevel(sampler_linear_clamp, i.uv, level) * (1 - saturate(sum.a));
-                return float4(sum.rgb / max(sum.a, 1e-6), 1);
+                // 毛束の中が黒く、線だけに色がある輪郭テクスチャもある。
+                return float4(sum.a > 0.01 ? sum.rgb / sum.a : _Source.SampleLevel(sampler_linear_clamp, i.uv, 0).rgb, 1);
             }
             ENDCG
         }
