@@ -37,22 +37,26 @@ inline half CrcCel_WaveAroundHead(float3 positionWS)
     return 0.5 + 0.12 * sin(3 * angle + 0.3) + 0.24 * sin(7 * angle - 2.0) + 0.14 * sin(13 * angle + 0.5);
 }
 
-inline half4 CrcCel_HairStreaks(float2 uv, float2 uvDx, float2 uvDy, half blur)
+inline half4 CrcCel_HairStreaks(float2 uv, float2 uvDx, float2 uvDy, float pixelMeters)
 {
     const float across = uv.x / _CelHairMarkSpacing;
     const float shift = 2 * sin(across * 0.5);
     half4 sum = 0;
     float total = 0;
-    [unroll]
-    for (int i = -8; i <= 8; ++i)
+    const float closeUpPixelMeters = 0.0007;
+    const int steps = pixelMeters < closeUpPixelMeters ? 16 : 8;
+    [loop]
+    for (int i = -steps; i <= steps; ++i)
     {
-        const float weight = 1 - 0.01 * i * i;
-        const half4 mark = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, uv + float2(0, (i + shift) * _CelHairMarkSpacing), uvDx, uvDy);
+        const float at = i * 8.0 / steps;
+        const float weight = 1 - 0.01 * at * at;
+        const half4 mark = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, uv + float2(0, (at + shift) * _CelHairMarkSpacing), uvDx, uvDy);
         sum += half4(mark.rgb * mark.a, mark.a) * weight;
         total += weight;
     }
     const half threshold = 0.22 * (1 + 0.15 * sin(across * 0.76 + 0.7) * sin(across * 0.29));
-    const half streak = lerp(smoothstep(threshold, threshold + 0.12h, sum.a / total), saturate(1.2h * sum.a / total), blur);
+    const half streak = lerp(smoothstep(threshold, threshold + 0.12h, sum.a / total), saturate(1.2h * sum.a / total),
+        smoothstep(0.0009, 0.0014, pixelMeters));
     return half4(sum.rgb / max(sum.a, 0.001h), streak);
 }
 
@@ -67,7 +71,7 @@ inline half4 CrcCel_HairHighlight(const MToonInput input, float2 uvDx, float2 uv
     half4 highlight = MTOON_SAMPLE_TEXTURE2D_GRAD(_HiTex, uv, uvDx, uvDy);
     UNITY_BRANCH
     if (streaks > 0)
-        highlight = lerp(highlight, CrcCel_HairStreaks(uv, uvDx, uvDy, smoothstep(0.0009, 0.0014, pixelMeters)), streaks);
+        highlight = lerp(highlight, CrcCel_HairStreaks(uv, uvDx, uvDy, pixelMeters), streaks);
     highlight.a *= lerp(1, smoothstep(0.50, 0.75, wave), scatter);
     return highlight;
 }

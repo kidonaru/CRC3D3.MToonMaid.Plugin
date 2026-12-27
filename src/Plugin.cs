@@ -67,6 +67,7 @@ namespace CRC3D3.MToonMaid.Plugin
             Log = Logger;
             var shaders = MToonShaderProvider.Load(Log);
             _hairShadowCaster = shaders.hairShadowCaster;
+            HairFillTextures.Install(shaders.hairFill);
             if (shaders.mtoon != null)
                 _converter = new MaterialConverter(shaders.mtoon);
             if (shaders.eye != null)
@@ -218,6 +219,7 @@ namespace CRC3D3.MToonMaid.Plugin
             {
                 _eyeConverter?.Dispose();
                 GameHotkeyGuard.Uninstall();
+                HairFillTextures.Uninstall();
             }
             finally
             {

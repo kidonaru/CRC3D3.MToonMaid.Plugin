@@ -10,14 +10,16 @@ namespace CRC3D3.MToonMaid.Plugin
     {
         public readonly Shader mtoon;
         public readonly Shader hairShadowCaster;
+        public readonly Shader hairFill;
         public readonly Shader eye;
         public readonly Shader hidden;
         public readonly Shader eyeHi;
 
-        public MToonShaders(Shader mtoon, Shader hairShadowCaster, Shader eye, Shader hidden, Shader eyeHi)
+        public MToonShaders(Shader mtoon, Shader hairShadowCaster, Shader hairFill, Shader eye, Shader hidden, Shader eyeHi)
         {
             this.mtoon = mtoon;
             this.hairShadowCaster = hairShadowCaster;
+            this.hairFill = hairFill;
             this.eye = eye;
             this.hidden = hidden;
             this.eyeHi = eyeHi;
@@ -31,6 +33,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public static MToonShaders Load(ManualLogSource log)
         {
             Shader hairShadowCaster = null;
+            Shader hairFill = null;
             Shader eye = null;
             Shader hidden = null;
             Shader eyeHi = null;
@@ -69,6 +72,8 @@ namespace CRC3D3.MToonMaid.Plugin
                         }
                         else if (shader.name == MToonProps.HairShadowCasterShaderName)
                             hairShadowCaster = shader;
+                        else if (shader.name == MToonProps.HairFillShaderName)
+                            hairFill = shader;
                         else if (shader.name == MToonProps.EyeShaderName)
                             eye = shader;
                         else if (shader.name == MToonProps.HiddenShaderName)
@@ -97,6 +102,12 @@ namespace CRC3D3.MToonMaid.Plugin
                     hairShadowCaster = null;
                 }
 
+                if (hairFill == null || !hairFill.isSupported)
+                {
+                    log.LogWarning("髪の塗りの色を作るシェーダーが使えないため、毛束の縁の色むらが残ります");
+                    hairFill = null;
+                }
+
                 if (found == null)
                 {
                     log.LogError(ResourceName + " に " + MToonProps.ShaderName + " が含まれていません");
@@ -107,7 +118,7 @@ namespace CRC3D3.MToonMaid.Plugin
                     log.LogError(MToonProps.ShaderName + " は現在のグラフィックス API で使えません");
                     return default;
                 }
-                return new MToonShaders(found, hairShadowCaster, eye, hidden, eyeHi);
+                return new MToonShaders(found, hairShadowCaster, hairFill, eye, hidden, eyeHi);
             }
             catch (Exception exception)
             {

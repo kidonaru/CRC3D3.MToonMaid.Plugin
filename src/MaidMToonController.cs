@@ -31,6 +31,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private readonly LidClosureReader _lidClosure = new LidClosureReader();
         private readonly List<Material> _faceMaterials = new List<Material>();
         private readonly FaceShadowApplier _faceShadow = new FaceShadowApplier();
+        private readonly HairFillTextures _hairFills = new HairFillTextures();
         private readonly List<Renderer> _headRenderers = new List<Renderer>();
         internal readonly List<(Renderer renderer, bool headAccessory)> SilhouetteRenderers = new List<(Renderer, bool)>();
         internal bool NeedsHairSilhouette { get; private set; }
@@ -198,6 +199,7 @@ namespace CRC3D3.MToonMaid.Plugin
         {
             _eyeGloss?.Forget();
             _sclera.Forget();
+            _hairFills.ReleaseAll();
             _headRenderers.Clear();
             SilhouetteRenderers.Clear();
             NeedsHairSilhouette = false;
@@ -497,6 +499,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 }
             }
             ReleaseDetached();
+            _hairFills.ReleaseUnused();
             _faceShadow.Apply(_headRenderers, headSettings);
             _faceShadow.ApplyMaterials(_faceShadowMaterials, headSettings);
             _slotHistory.CompleteScan();
@@ -542,7 +545,12 @@ namespace CRC3D3.MToonMaid.Plugin
                 if (material.shader == _converter.MToonShader && _entries.ContainsKey(material.GetInstanceID()))
                 {
                     if (group == PartGroup.Hair)
+                    {
                         material.SetColor(MToonProps.CelHairBase, HairBaseColor(skin));
+                        var outline = material.GetTexture(MToonProps.OutlineTex);
+                        if (outline != null)
+                            material.SetTexture(MToonProps.CelHairFillTex, _hairFills.Get(outline));
+                    }
                     ReportUnsupported(material);
                 }
             }

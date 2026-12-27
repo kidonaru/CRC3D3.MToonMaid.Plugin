@@ -172,6 +172,7 @@ Shader "CRC3D3/MToon10"
         _OutlineColor ("mtoon.outlineColorFactor", Color) = (0, 0, 0, 1)
         
         _OutlineTex ("Outline Texture", 2D) = "white" {}
+        [HideInInspector] _CelHairFillTex ("Cel HairFillTex", 2D) = "white" {}
         _UseOutlineTex ("Use Outline Texture", Float) = 0
         _OutlineLightingMix ("mtoon.outlineLightingMixFactor", Range(0, 1)) = 1
         

@@ -46,6 +46,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string HairFlatness = "_HairFlatness";
         public const string CelHairLineScale = "_CelHairLineScale";
         public const string CelHairBase = "_CelHairBase";
+        public const string CelHairFillTex = "_CelHairFillTex";
         public const string CelBackHair = "_CelBackHair";
         public const string CelSideHair = "_CelSideHair";
         public const string HiRateScale = "_HiRateScale";
@@ -133,6 +134,7 @@ namespace CRC3D3.MToonMaid.Plugin
         public const string FaceHalfUp = "_FaceHalfUp";
 
         public const string HairShadowCasterShaderName = "Hidden/CRC3D3/MToonHairShadowCaster";
+        public const string HairFillShaderName = "Hidden/CRC3D3/MToonHairFill";
         public const string CasterTex = "_MToonHairShadowCasterTex";
         public const string CasterTexSt = "_MToonHairShadowCasterTex_ST";
         public const string CasterCutoff = "_MToonHairShadowCasterCutoff";

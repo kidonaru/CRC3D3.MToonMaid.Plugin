@@ -49,6 +49,7 @@ public static class BuildMToonBundle
             {
                 "Assets/Shaders/MToon10/crc_mtoon.shader",
                 "Assets/Shaders/MToonMaid/HairShadowCaster.shader",
+                "Assets/Shaders/MToonMaid/HairFill.shader",
                 "Assets/Shaders/MToonMaid/MToonMaidEye.shader",
                 "Assets/Shaders/MToonMaid/MToonMaidEyeHi.shader",
                 "Assets/Shaders/MToonMaid/MToonMaidHidden.shader",
