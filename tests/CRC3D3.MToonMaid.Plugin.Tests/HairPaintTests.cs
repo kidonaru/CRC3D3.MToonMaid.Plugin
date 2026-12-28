@@ -9,6 +9,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
     {
         private const int S = HairPaint.SourceSize;
         private static readonly Color32 Background = new Color32(10, 60, 10, 255);
+        private static readonly Color32[][] NoTints = new Color32[0][];
 
         private static Color32[] Strand(Func<float, Color> color)
         {
@@ -63,7 +64,7 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         public void 一色の髪は影や光沢があっても平らに塗る(float r, float g, float b)
         {
             var hair = new Color(r, g, b);
-            var paint = HairPaint.BuildFlat(Strand(v => hair * (0.3f + v)), LeftHalf(), hair);
+            var paint = HairPaint.BuildFlat(Strand(v => hair * (0.3f + v)), LeftHalf(), hair, NoTints);
 
             foreach (var v in new[] { 0.05f, 0.5f, 0.95f })
                 AssertColor(hair, At(paint, 0.25f, v), 0.01f);
@@ -74,10 +75,48 @@ namespace CRC3D3.MToonMaid.Plugin.Tests
         {
             var hair = new Color(0.24f, 0.33f, 0.15f);
             var tip = new Color(0.118f, 0.349f, 0.376f);
-            var paint = HairPaint.BuildFlat(Strand(v => v > 0.8f ? tip : hair), LeftHalf(), hair);
+            var paint = HairPaint.BuildFlat(Strand(v => v > 0.8f ? tip : hair), LeftHalf(), hair, NoTints);
 
             AssertColor(hair, At(paint, 0.25f, 0.5f), 0.01f);
             AssertColor(tip, At(paint, 0.25f, 0.95f), 0.01f);
+        }
+
+        [Fact]
+        public void 毛先に重ねる色は地の色と色相が近くても濃さに応じてなだらかに付く()
+        {
+            var hair = new Color(0.23f, 0.21f, 0.33f);
+            var violet = new Color(0.40f, 0.30f, 0.80f);
+            var tint = Strand(v => new Color(violet.r, violet.g, violet.b, Mathf.Clamp01((v - 0.5f) * 2f)));
+            var paint = HairPaint.BuildFlat(Strand(_ => hair), LeftHalf(), hair, new[] { tint });
+
+            AssertColor(hair, At(paint, 0.25f, 0.3f), 0.01f);
+            AssertColor(Color.Lerp(hair, violet, 0.5f), At(paint, 0.25f, 0.75f), 0.03f);
+            AssertColor(violet, At(paint, 0.25f, 0.98f), 0.04f);
+        }
+
+        [Fact]
+        public void 毛先に重ねる色で説明できる色相は明るさも含めて重ねた色のまま塗る()
+        {
+            var hair = new Color(0.23f, 0.21f, 0.33f);
+            var magenta = new Color(0.75f, 0.30f, 0.70f);
+            var strand = Strand(v => v > 0.6f ? magenta : hair);
+            var tint = Strand(v => v > 0.6f ? magenta : Color.clear);
+
+            AssertColor(magenta, At(HairPaint.BuildFlat(strand, LeftHalf(), hair, new[] { tint }), 0.25f, 0.9f), 0.01f);
+        }
+
+        [Fact]
+        public void 毛先に重ねる色は髪の画像の余白からは取らない()
+        {
+            var hair = new Color(0.23f, 0.21f, 0.33f);
+            var tint = Strand(_ => Color.clear);
+            for (var i = 0; i < tint.Length; i++)
+            {
+                if (i % S >= S / 2)
+                    tint[i] = new Color32(255, 0, 0, 255);
+            }
+
+            AssertColor(hair, At(HairPaint.BuildFlat(Strand(_ => hair), LeftHalf(), hair, new[] { tint }), 0.45f, 0.5f), 0.01f);
         }
 
         [Fact]

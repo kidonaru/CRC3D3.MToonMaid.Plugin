@@ -17,6 +17,9 @@ namespace CRC3D3.MToonMaid.Plugin
             public bool used;
         }
 
+        private static readonly string[] TipLayers = { "照り返し", "裏照り返し", "肌照り返し" };
+        // 場所で色が変わる髪では、影の層も根元や毛先の色付けに使われている。1 色の髪では陰影だけなので、重ねると面が平らにならない。
+        private static readonly string[] GradientLayers = { "1影", "2影", "照り返し", "裏照り返し", "肌照り返し" };
         private static readonly Dictionary<Texture, Paint> Live = new Dictionary<Texture, Paint>();
 
         private readonly Dictionary<Texture, Paint> _paints = new Dictionary<Texture, Paint>();
@@ -71,7 +74,7 @@ namespace CRC3D3.MToonMaid.Plugin
 
             pixels = pixels ?? Read(source);
             paint.texture.SetPixels32(setting.HasValue
-                ? HairPaint.BuildFlat(pixels, paint.coverage, main)
+                ? HairPaint.BuildFlat(pixels, paint.coverage, main, ReadLayers(paint.owner, TipLayers))
                 : HairPaint.BuildGradient(pixels, paint.coverage, RenderSettings(paint.owner)));
             paint.texture.Apply(false);
             paint.main = main;
@@ -123,32 +126,67 @@ namespace CRC3D3.MToonMaid.Plugin
         private static Color32[] RenderSettings(TBodySkin skin)
         {
             var data = BaseColorData(skin);
-            var manager = skin.MaterialMgr?.m_infColTexMgr2;
-            if (data == null || manager == null)
+            var set = FindTextureSet(skin, data);
+            if (set == null)
                 return null;
-            foreach (var set in manager.m_texSets.Values)
+            // 陰影の描かれた下絵を灰色の無地に替え、ゲームに設定の色だけを塗らせる。灰色 128 の所に設定の色がそのまま出る。
+            var gray = new Texture2D(1, 1, TextureFormat.RGBA32, false, true);
+            gray.SetPixels32(new[] { new Color32(128, 128, 128, 255) });
+            gray.Apply(false);
+            var colored = RenderTexture.GetTemporary(HairPaint.SourceSize, HairPaint.SourceSize, 0,
+                RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            skin.MaterialMgr.m_infColTexMgr2.UpdateTexture(new InfinityColorTexMgr2.TextureSet
             {
-                if (set.infColData != data)
+                infColData = data,
+                baseTex = gray,
+                maskTex = set.maskTex,
+                LoadMaskTextureFunc = set.LoadMaskTextureFunc,
+                gradaColDatasIn = set.gradaColDatasIn,
+                modifiedTex = colored,
+            });
+            var settings = Read(colored);
+            RenderTexture.ReleaseTemporary(colored);
+            Object.Destroy(gray);
+            foreach (var tint in ReadLayers(skin, GradientLayers))
+                HairPaint.AddTint(settings, tint);
+            return settings;
+        }
+
+        private static List<Color32[]> ReadLayers(TBodySkin skin, string[] names)
+        {
+            // 重ねた後の画像からは読まない。地の色と色相の近い毛先は、影や光沢と見分けられない。
+            var tints = new List<Color32[]>();
+            var layers = skin.m_mp?.savedTexDatas;
+            if (layers == null)
+                return tints;
+            foreach (var name in names)
+            {
+                if (!layers.TryGetValue(name, out var layer))
                     continue;
-                // 陰影の描かれた下絵を灰色の無地に替え、ゲームに設定の色だけを塗らせる。灰色 128 の所に設定の色がそのまま出る。
-                var gray = new Texture2D(1, 1, TextureFormat.RGBA32, false, true);
-                gray.SetPixels32(new[] { new Color32(128, 128, 128, 255) });
-                gray.Apply(false);
-                var colored = RenderTexture.GetTemporary(HairPaint.SourceSize, HairPaint.SourceSize, 0,
-                    RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-                manager.UpdateTexture(new InfinityColorTexMgr2.TextureSet
-                {
-                    infColData = data,
-                    baseTex = gray,
-                    maskTex = set.maskTex,
-                    LoadMaskTextureFunc = set.LoadMaskTextureFunc,
-                    gradaColDatasIn = set.gradaColDatasIn,
-                    modifiedTex = colored,
-                });
-                var settings = Read(colored);
+                var render = FindTextureSet(skin, layer?.savedInfColData)?.infnitColorTextureUpdate;
+                if (render == null)
+                    continue;
+                var active = RenderTexture.active;
+                var colored = render(true);
+                RenderTexture.active = active;
+                var tint = Read(colored);
                 RenderTexture.ReleaseTemporary(colored);
-                Object.Destroy(gray);
-                return settings;
+                for (var i = 0; i < tint.Length; i++)
+                    tint[i].a = (byte)(tint[i].a * Mathf.Clamp01(layer.savedMulAlpha));
+                tints.Add(tint);
+            }
+            return tints;
+        }
+
+        private static InfinityColorTexMgr2.TextureSet FindTextureSet(TBodySkin skin, InfinityColorTexMgr2.InfColData data)
+        {
+            var sets = skin.MaterialMgr?.m_infColTexMgr2?.m_texSets;
+            if (data == null || sets == null)
+                return null;
+            foreach (var set in sets.Values)
+            {
+                if (set.infColData == data)
+                    return set;
             }
             return null;
         }

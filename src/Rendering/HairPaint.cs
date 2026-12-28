@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CRC3D3.MToonMaid.Plugin
@@ -76,29 +77,42 @@ namespace CRC3D3.MToonMaid.Plugin
             return Color.Lerp(average, Color.Lerp(baseColor, Color.white, 0.15f), 0.3f);
         }
 
-        public static Color32[] BuildFlat(Color32[] pixels, bool[] coverage, Color main)
+        public static void AddTint(Color32[] colors, Color32[] tint)
         {
+            for (var i = 0; i < colors.Length; i++)
+                colors[i] = Color32.Lerp(colors[i], tint[i], tint[i].a / 255f);
+        }
+
+        public static Color32[] BuildFlat(Color32[] pixels, bool[] coverage, Color main, IEnumerable<Color32[]> tints)
+        {
+            var tinted = new Color32[pixels.Length];
+            for (var i = 0; i < tinted.Length; i++)
+                tinted[i] = main;
+            foreach (var tint in tints)
+                AddTint(tinted, tint);
+            var tintedSums = Gather(tinted, coverage, 0);
+            Blur(tintedSums, 0.8f, 0.6f);
             var sums = Gather(pixels, coverage, 0);
             Blur(sums, 0.8f, 0.6f);
-            var mainLuma = Luma(main);
             var averageLuma = Luma(MidtoneAverage(pixels, coverage));
-            var mainDirection = ChromaDirection(main);
             var paint = new Color32[Size * Size];
             for (var i = 0; i < paint.Length; i++)
             {
                 var sum = sums[i];
+                var color = Mean(tintedSums[i], main);
                 var local = new Color(sum.x, sum.y, sum.z) * (1f / Math.Max(sum.w, 1e-3f));
                 var localLuma = Luma(local);
-                var leveled = local * (mainLuma / Math.Max(localLuma, 1e-3f));
-                var tip = SmoothStep(0.35f, 0.65f, (ChromaDirection(leveled) - mainDirection).magnitude)
+                var leveled = local * (Luma(color) / Math.Max(localLuma, 1e-3f));
+                // 重ねた色の層で説明できない色相は、毛束ごとに色を変えた所なので残す。
+                var streak = SmoothStep(0.35f, 0.65f, (ChromaDirection(leveled) - ChromaDirection(color)).magnitude)
                     * SmoothStep(0.10f, 0.30f, localLuma / Math.Max(averageLuma, 1e-3f))
                     * Mathf.Clamp01(sum.w * 4f);
-                paint[i] = Color.Lerp(main, leveled, tip);
+                paint[i] = Color.Lerp(color, leveled, streak);
             }
             return paint;
         }
 
-        /// <summary>場所で色が変わる髪の塗り。settings は pixels と同じ大きさの、陰影を含まない設定の色。読めない髪は null</summary>
+        /// <summary>場所で色が変わる髪の塗り。settings は pixels と同じ大きさの、下絵の陰影を含まない設定の色。読めない髪は null</summary>
         public static Color32[] BuildGradient(Color32[] pixels, bool[] coverage, Color32[] settings)
         {
             var sums = Gather(pixels, coverage, Percentile(Histogram(pixels, coverage), 0.25f) / 2);
@@ -124,7 +138,7 @@ namespace CRC3D3.MToonMaid.Plugin
                 var local = Mean(sums[i], average);
                 var setting = Mean(settingSums[i], settingAverage);
                 var leveled = local * (float)Math.Pow(Luma(setting) * lumaScale / Math.Max(Luma(local), 1e-3f), 0.6f);
-                // 画像だけでは光沢が混ざって白っぽく、設定だけでは上に重なる影の層の色味が抜ける。
+                // 画像だけでは光沢が混ざって白っぽく、設定だけでは読んでいない層（毛束ごとの色など）が抜ける。
                 paint[i] = Color.Lerp(leveled, setting, 0.5f);
             }
             return paint;
