@@ -524,7 +524,7 @@ inline half CrcCel_HairBehindHead(const MToonInput input)
     return smoothstep(0.36, 0.44, behind) * (1 - smoothstep(1.32, 1.48, lateral)) * (1 - smoothstep(-0.3, 0.3, height));
 }
 
-inline half CrcCel_HairInFront(const MToonInput input, float2 toward, float maxReach, float surfaceSlope)
+inline half CrcCel_HairInFront(const MToonInput input, float2 toward, float maxReach, float surfaceSlope, float taper)
 {
     const float radius = _FaceHalfCenter.w;
     uint w, h;
@@ -536,9 +536,9 @@ inline half CrcCel_HairInFront(const MToonInput input, float2 toward, float maxR
     const float px = radius * abs(UNITY_MATRIX_P._m11) * size.y * 0.5 / max(depth, 0.01);
     const float2 dir = toward * float2(1, -_ProjectionParams.x);
     const float2 pixel = input.pixel * (size / _ScaledScreenParams.xy) - 0.5;
-    const float taper = 4;
-    const int steps = clamp(ceil(maxReach * px * (1 + 1 / taper) / 1.5), 1, 48);
-    const float longest = steps / (1 + 1 / taper);
+    // 歩幅を歩数に合わせて伸び縮みさせると、maxReach が場所で変わる影のふちがギザギザになる。
+    const float longest = min(maxReach * px / 1.5, 48 / (1 + 1 / taper));
+    const int steps = ceil(longest * (1 + 1 / taper));
     const float softness = 2.5;
     half found = 0;
     float before = 0;
@@ -597,7 +597,23 @@ inline half CrcCel_HairOverlap(const MToonInput input, float3 lightWS)
     const float2 surfaceRise = -normal.xy / max(normal.z + dot(normal.xy, tilt), 0.2);
     float2 light = CrcCel_ScreenDirection(lightWS + 0.35 * _FaceHalfUp.xyz, tilt);
     light *= rsqrt(max(dot(light, light), 0.01));
-    return 0.7h * CrcCel_HairInFront(input, light, 0.12, max(0, dot(surfaceRise, light)) + 0.1);
+    const float3 offset = (input.positionWS - _FaceHalfCenter.xyz) / _FaceHalfCenter.w;
+    const float3 right = cross(_FaceHalfUp.xyz, _FaceHalfForward.xyz);
+    const float lateral = dot(offset, right);
+    const float height = dot(offset, _FaceHalfUp.xyz);
+    const float2 outward = sign(lateral) * CrcCel_ScreenDirection(right, tilt);
+    const float sideOverBangs = smoothstep(0.1, 0.5, dot(offset, _FaceHalfForward.xyz)) * saturate(-4 * dot(outward, light))
+        * smoothstep(0.45, 0.6, abs(lateral)) * (1 - smoothstep(0.8, 0.95, abs(lateral)));
+    // 横髪の下にある前髪も、頭の丸みで光の側へ離れるほど手前に出る。なだらかにせり上がるだけなら、影を落とす髪とみなさない。
+    // 毛束のふちの段差で見分ける案は、段差が小さい所で影がちらつくので採らない。
+    const float bulge = 0.8 * sideOverBangs * smoothstep(-0.3, -0.1, height);
+    half shade = CrcCel_HairInFront(input, light, 0.12, max(0, dot(surfaceRise, light)) + 0.1 + bulge, 4);
+    // 影は、光の向きと逆でも、上の横髪から下の前髪へ落とす。
+    const float width = 0.08 * sideOverBangs * (1 - smoothstep(0.35, 1.05, height)) * smoothstep(-0.2, 0.35, height);
+    UNITY_BRANCH
+    if (width > 0)
+        shade = max(shade, CrcCel_HairInFront(input, outward, width, dot(surfaceRise, outward) + 0.05, 8));
+    return 0.7h * shade;
 }
 
 inline half3 CrcCel_HairEdge(const MToonInput input, float3 lightWS)
