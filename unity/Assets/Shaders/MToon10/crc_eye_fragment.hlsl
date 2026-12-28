@@ -165,7 +165,6 @@ half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 hi
     const half lowerMask = 1 - smoothstep(_LowerGlowHeight - max(_LowerGlowSoftness * _LowerGlowHeight, 1e-4), _LowerGlowHeight, n.y);
     albedo = 1 - (1 - albedo) * (1 - CrcEye_Tint(_LowerGlowColor.rgb, hue, reflection, reflectionTint) * (lowerMask * _LowerGlow));
 
-    half rim = 0;
     if (_IrisLuster > 0)
     {
         const float2 iris = s * float2(1, _IrisRect.z / max(_IrisRect.w, 1e-4));
@@ -175,17 +174,12 @@ half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 hi
         const half3 depth = lerp(half3(0.13h, 0.21h, 0.32h), half3(0.30h, 0.45h, 0.61h), sky);
         const half3 shade = CrcEye_Tint(depth, hue, shadow * lerp(0.5h, 1, sky), shadowTint);
         half3 glass = lerp(albedo, shade, 0.18h + 0.59h * sky);
-        const half3 rimInk = CrcEye_Tint(half3(0.055h, 0.079h, 0.13h), hue, shadow * 0.21h, shadowTint);
-        glass = lerp(rimInk, glass, inner);
+        glass = lerp(CrcEye_Tint(half3(0.055h, 0.079h, 0.13h), hue, shadow * 0.21h, shadowTint), glass, inner);
         glass = lerp(albedo, glass, smoothstep(0, 0.16h, iris.y));
         const half glint = 1 - smoothstep(1 - pixel * 5, 1 + pixel * 5,
             abs(iris.x + 0.21h) * 6.0h + abs(iris.y + 0.23h - iris.x * 0.28h) * 10.0h);
         glass += (1 - glass) * CrcEye_Tint(half3(0.32h, 0.46h, 0.54h), hue, reflection * 0.54h, reflectionTint) * (glint * inner);
         albedo = lerp(albedo, glass, _IrisLuster);
-        const float2 outward = (n - 0.5) * rsqrt(max(dot(n - 0.5, n - 0.5), 1e-4));
-        const half beyond = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv + (0.032 + 0.01 * outward.y) * outward * _IrisRect.zw).a;
-        rim = (1 - beyond) * saturate(1.3h * _IrisLuster);
-        albedo = lerp(albedo, rimInk, rim);
     }
 
     const float2 gaze = float2(dot(_EyeGaze.xyz, _HeadRight.xyz), dot(_EyeGaze.xyz, _HeadUp.xyz));
@@ -209,7 +203,7 @@ half3 CrcEye_ApplyGloss(half3 albedo, float2 uv, float3 positionWS, out half3 hi
             remain *= 1 - CrcEye_Highlight(p, shape, _HighlightParams[i], core, _HighlightGlow[i], pixel);
         }
     }
-    highlight = (_UseIrisHsv > 0 ? 1 - remain : CrcEye_Tint(1 - remain, hue, 0, reflectionTint)) * (1 - 0.8h * rim);
+    highlight = _UseIrisHsv > 0 ? 1 - remain : CrcEye_Tint(1 - remain, hue, 0, reflectionTint);
     return albedo;
 }
 
