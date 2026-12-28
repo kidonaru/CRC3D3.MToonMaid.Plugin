@@ -25,6 +25,8 @@ namespace CRC3D3.MToonMaid.Plugin
         private readonly Dictionary<Texture, Fill> _fills = new Dictionary<Texture, Fill>();
         private readonly List<Texture> _removeBuffer = new List<Texture>();
 
+        public static bool DetectsColorChanges => _harmony != null;
+
         public static void Install(Shader shader)
         {
             if (shader == null || _material != null)
@@ -35,6 +37,8 @@ namespace CRC3D3.MToonMaid.Plugin
             {
                 harmony.Patch(AccessTools.Method(typeof(InfinityColorTexMgr2), nameof(InfinityColorTexMgr2.UpdateTexture)),
                     postfix: new HarmonyMethod(typeof(HairFillTextures), nameof(OnColorUpdated)));
+                harmony.Patch(AccessTools.Method(typeof(TexLay.LayMgr), nameof(TexLay.LayMgr.Update)),
+                    postfix: new HarmonyMethod(typeof(HairFillTextures), nameof(OnLayersComposed)));
                 _harmony = harmony;
             }
             catch (Exception e)
@@ -53,7 +57,13 @@ namespace CRC3D3.MToonMaid.Plugin
             _material = null;
         }
 
-        private static void OnColorUpdated() => _colorVersion++;
+        private static void OnColorUpdated(InfinityColorTexMgr2.TextureSet texSet)
+        {
+            _colorVersion++;
+            HairPaintTextures.MarkStale(texSet.modifiedTex);
+        }
+
+        private static void OnLayersComposed(TexLay.LayMgr __instance) => HairPaintTextures.MarkStale(__instance.rtBase);
 
         public Texture Get(Texture source)
         {
@@ -62,7 +72,7 @@ namespace CRC3D3.MToonMaid.Plugin
             if (!_fills.TryGetValue(source, out var fill))
                 _fills.Add(source, fill = new Fill());
             fill.used = true;
-            if (fill.texture == null || !fill.texture.IsCreated() || fill.colorVersion != _colorVersion || _harmony == null)
+            if (fill.texture == null || !fill.texture.IsCreated() || fill.colorVersion != _colorVersion || !DetectsColorChanges)
                 Bake(source, fill);
             return fill.texture;
         }

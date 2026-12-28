@@ -18,6 +18,7 @@ MTOON_DECLARE_TEX2D(_RimTex);
 MTOON_DECLARE_TEX2D(_OutlineWidthTex);
 MTOON_DECLARE_TEX2D(_OutlineTex);
 TEXTURE2D(_CelHairFillTex);
+TEXTURE2D(_CelHairPaintTex);
 
 MTOON_DECLARE_TEX2D_FLOAT(_UvAnimMaskTex);
 
@@ -60,7 +61,6 @@ half _ShadowRateShift;
 half _ShadeStrength;
 half _HairFlatness;
 half _CelHairLineScale;
-half4 _CelHairBase;
 half _CelBackHair;
 half _CelHairFade;
 half _CelSideHair;

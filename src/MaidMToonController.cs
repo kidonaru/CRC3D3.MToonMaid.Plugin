@@ -6,6 +6,12 @@ namespace CRC3D3.MToonMaid.Plugin
 {
     public sealed class MaidMToonController
     {
+        private sealed class HairMesh
+        {
+            public float markSpacing;
+            public bool[] coverage;
+        }
+
         private const int HairShadowRetryFrames = 300;
         private static readonly int FaceHalfCenterId = Shader.PropertyToID(MToonProps.FaceHalfCenter);
         private static readonly int FaceHalfForwardId = Shader.PropertyToID(MToonProps.FaceHalfForward);
@@ -32,6 +38,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private readonly List<Material> _faceMaterials = new List<Material>();
         private readonly FaceShadowApplier _faceShadow = new FaceShadowApplier();
         private readonly HairFillTextures _hairFills = new HairFillTextures();
+        private readonly HairPaintTextures _hairPaints = new HairPaintTextures();
         private readonly List<Renderer> _headRenderers = new List<Renderer>();
         internal readonly List<(Renderer renderer, bool headAccessory)> SilhouetteRenderers = new List<(Renderer, bool)>();
         internal bool NeedsHairSilhouette { get; private set; }
@@ -49,7 +56,7 @@ namespace CRC3D3.MToonMaid.Plugin
         private readonly List<Material> _materials = new List<Material>();
         private readonly List<int> _removeBuffer = new List<int>();
         private readonly HashSet<int> _seen = new HashSet<int>();
-        private readonly Dictionary<(int mesh, int index), float> _hairMarkSpacings = new Dictionary<(int mesh, int index), float>();
+        private readonly Dictionary<(int mesh, int index), HairMesh> _hairMeshes = new Dictionary<(int mesh, int index), HairMesh>();
         private bool _scanRequested = true;
         private bool _wasBusy;
         private int _framesSinceScan;
@@ -200,6 +207,7 @@ namespace CRC3D3.MToonMaid.Plugin
             _eyeGloss?.Forget();
             _sclera.Forget();
             _hairFills.ReleaseAll();
+            _hairPaints.ReleaseAll();
             _headRenderers.Clear();
             SilhouetteRenderers.Clear();
             NeedsHairSilhouette = false;
@@ -489,7 +497,13 @@ namespace CRC3D3.MToonMaid.Plugin
                         _seen.Add(material.GetInstanceID());
                         ScanMaterial(material, skin, renderer.GetInstanceID(), index, active, group, resolved);
                         if (group == PartGroup.Hair && material.shader == _converter.MToonShader && _entries.ContainsKey(material.GetInstanceID()))
-                            material.SetFloat(MToonProps.CelHairMarkSpacing, GetHairMarkSpacing(renderer, index));
+                        {
+                            var mesh = GetHairMesh(renderer, index);
+                            material.SetFloat(MToonProps.CelHairMarkSpacing, mesh.markSpacing);
+                            var source = material.GetTexture(MToonProps.MainTex);
+                            if (source != null)
+                                material.SetTexture(MToonProps.CelHairPaintTex, _hairPaints.Get(source, mesh.coverage, skin));
+                        }
                         if (active && PartGroupRules.UsesRendererShadow(group)
                             && material.shader == _converter.MToonShader && _entries.ContainsKey(material.GetInstanceID()))
                             _faceShadowMaterials.Add(material);
@@ -500,6 +514,7 @@ namespace CRC3D3.MToonMaid.Plugin
             }
             ReleaseDetached();
             _hairFills.ReleaseUnused();
+            _hairPaints.EndScan();
             _faceShadow.Apply(_headRenderers, headSettings);
             _faceShadow.ApplyMaterials(_faceShadowMaterials, headSettings);
             _slotHistory.CompleteScan();
@@ -546,7 +561,6 @@ namespace CRC3D3.MToonMaid.Plugin
                 {
                     if (group == PartGroup.Hair)
                     {
-                        material.SetColor(MToonProps.CelHairBase, HairBaseColor(skin));
                         var outline = material.GetTexture(MToonProps.OutlineTex);
                         if (outline != null)
                             material.SetTexture(MToonProps.CelHairFillTex, _hairFills.Get(outline));
@@ -576,39 +590,24 @@ namespace CRC3D3.MToonMaid.Plugin
             }
         }
 
-        private float GetHairMarkSpacing(Renderer renderer, int index)
+        private HairMesh GetHairMesh(Renderer renderer, int index)
         {
             var mesh = (renderer as SkinnedMeshRenderer)?.sharedMesh;
-            if (mesh == null || !mesh.isReadable || index >= mesh.subMeshCount)
-                return HairMarkSpacing.DefaultV;
-            var key = (mesh.GetInstanceID(), index);
-            if (!_hairMarkSpacings.TryGetValue(key, out var spacing))
+            var readable = mesh != null && mesh.isReadable && index < mesh.subMeshCount;
+            var key = readable ? (mesh.GetInstanceID(), index) : (0, 0);
+            if (!_hairMeshes.TryGetValue(key, out var hairMesh))
             {
-                spacing = HairMarkSpacing.Compute(mesh.vertices, mesh.uv, mesh.GetTriangles(index));
-                _hairMarkSpacings.Add(key, spacing);
+                var vertices = readable ? mesh.vertices : Array.Empty<Vector3>();
+                var uv = readable ? mesh.uv : Array.Empty<Vector2>();
+                var triangles = readable && uv.Length > 0 ? mesh.GetTriangles(index) : Array.Empty<int>();
+                hairMesh = new HairMesh
+                {
+                    markSpacing = HairMarkSpacing.Compute(vertices, uv, triangles),
+                    coverage = HairPaint.Coverage(uv, triangles),
+                };
+                _hairMeshes.Add(key, hairMesh);
             }
-            return spacing;
-        }
-
-        private static Color HairBaseColor(TBodySkin skin)
-        {
-            var textures = skin.m_mp?.savedTexDatas;
-            if (textures == null || !textures.TryGetValue("基本", out var texture))
-                return Color.clear;
-            var data = texture?.savedInfColData;
-            if (data == null || data.infColType != InfinityColorTexMgr2.InfColData.COLOR_TYPE.GRADA_COLOR)
-                return Color.clear;
-            var colors = data.gradaColDef?.multi_col.m_grada;
-            if (colors == null || colors.Length == 0)
-                return Color.clear;
-
-            // 低彩度の髪は輪郭色を残し、鮮やかな髪ほど基本色で面を塗る。
-            var main = colors[0];
-            var rgb = EyeColorHsl.ToColor(main.m_nMainHue, main.m_nMainChroma, main.m_nMainBrightness);
-            var color = Color.Lerp(new Color(rgb.r, rgb.g, rgb.b), Color.white, 0.15f);
-            var chroma = color.maxColorComponent - Mathf.Min(color.r, Mathf.Min(color.g, color.b));
-            color.a = Mathf.InverseLerp(0.15f, 0.55f, chroma);
-            return color;
+            return hairMesh;
         }
 
         private void ScanMaterialCore(Material material, TBodySkin skin, int rendererId, int index, bool active, PartGroup group, GroupSettings settings)

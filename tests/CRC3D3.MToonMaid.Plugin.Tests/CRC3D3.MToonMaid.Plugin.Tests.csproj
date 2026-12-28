@@ -43,6 +43,7 @@
     <Compile Include="../../src/Rendering/FaceHalfShadowParams.cs" Link="Linked/Rendering/FaceHalfShadowParams.cs" />
     <Compile Include="../../src/Rendering/MToonProps.cs" Link="Linked/Rendering/MToonProps.cs" />
     <Compile Include="../../src/Rendering/HairMarkSpacing.cs" Link="Linked/Rendering/HairMarkSpacing.cs" />
+    <Compile Include="../../src/Rendering/HairPaint.cs" Link="Linked/Rendering/HairPaint.cs" />
     <Compile Include="../../src/Rendering/IrisBounds.cs" Link="Linked/Rendering/IrisBounds.cs" />
     <Compile Include="../../src/Rendering/ScleraBounds.cs" Link="Linked/Rendering/ScleraBounds.cs" />
     <Compile Include="../../src/Rendering/ScleraTargets.cs" Link="Linked/Rendering/ScleraTargets.cs" />
